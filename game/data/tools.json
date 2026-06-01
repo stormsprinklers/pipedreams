@@ -1,0 +1,22 @@
+[
+  {
+    "id": "shovel",
+    "name": "Shovel",
+    "description": "Used to dig around sprinkler heads and pipe."
+  },
+  {
+    "id": "spray_head",
+    "name": "Spray Head",
+    "description": "Replacement spray head body."
+  },
+  {
+    "id": "nozzle_tool",
+    "name": "Nozzle Tool",
+    "description": "Used to adjust spray direction and distance."
+  },
+  {
+    "id": "valve_key",
+    "name": "Valve Key",
+    "description": "Used to turn water on and off."
+  }
+]

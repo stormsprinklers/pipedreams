@@ -1,0 +1,24 @@
+[
+  {
+    "id": "broken-spray-head-001",
+    "title": "Broken Spray Head",
+    "reward": 120,
+    "reputationReward": 5,
+    "difficulty": 1,
+    "customer": "Mrs. Peterson",
+    "symptom": "One sprinkler is shooting straight up in the front yard.",
+    "requiredSteps": [
+      "inspect_broken_head",
+      "shut_off_zone",
+      "dig_around_head",
+      "replace_spray_head",
+      "adjust_nozzle",
+      "test_zone"
+    ],
+    "wrongActions": [
+      "replace_controller",
+      "replace_solenoid",
+      "replace_valve"
+    ]
+  }
+]

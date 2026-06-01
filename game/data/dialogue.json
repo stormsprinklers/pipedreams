@@ -1,0 +1,8 @@
+{
+  "shop_greeting": "Welcome back to the shop. Check the jobs board for today's calls.",
+  "job_complete": "Great work! The customer is happy.",
+  "wrong_action": "That didn't fix the problem. Try something else.",
+  "inspect_feedback": "The spray head is cracked and spraying straight up.",
+  "jobs_board_hint": "Click a job to head out to the customer's yard.",
+  "symptom_prefix": "Customer says:"
+}
