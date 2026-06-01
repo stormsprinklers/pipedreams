@@ -8,6 +8,7 @@ import {
   type Job,
   type RepairStep,
 } from "../types/game";
+import { addTechnicianSprite, setTechnicianVariant } from "../utils/technicianSprite";
 
 export class YardScene extends Phaser.Scene {
   private job!: Job;
@@ -19,6 +20,13 @@ export class YardScene extends Phaser.Scene {
   private moneyText!: Phaser.GameObjects.Text;
   private reputationText!: Phaser.GameObjects.Text;
   private waterSpray!: Phaser.GameObjects.Graphics;
+  private zoneValve!: Phaser.GameObjects.Image;
+  private sprinklerHead!: Phaser.GameObjects.Image;
+  private readonly sprinklerX = 420;
+  private readonly sprinklerY = 400;
+  private readonly sprinklerHeight = 48;
+  private technicianSprite!: Phaser.GameObjects.Image;
+  private confusedResetTimer: Phaser.Time.TimerEvent | null = null;
 
   constructor() {
     super("YardScene");
@@ -40,6 +48,7 @@ export class YardScene extends Phaser.Scene {
     this.drawHouse();
     this.drawTechnician();
     this.drawBrokenSprinkler();
+    this.drawZoneValve();
     this.createHud();
     this.createProgressDisplay();
 
@@ -65,6 +74,7 @@ export class YardScene extends Phaser.Scene {
       .setOrigin(0.5);
 
     this.updateProgressText();
+    this.refreshTechnicianVariant();
   }
 
   private drawYard(): void {
@@ -83,34 +93,52 @@ export class YardScene extends Phaser.Scene {
   }
 
   private drawTechnician(): void {
-    this.add.rectangle(150, 400, 32, 48, 0x4a90d9);
-    this.add.rectangle(150, 375, 24, 24, 0xf5c6a5);
-    this.add
-      .text(150, 440, "You", { fontSize: "12px", color: "#ffffff" })
-      .setOrigin(0.5);
+    this.technicianSprite = addTechnicianSprite(this, 130, 500, 2);
   }
 
   private drawBrokenSprinkler(): void {
-    const sprinklerX = 420;
-    const sprinklerY = 380;
+    this.sprinklerHead = this.add
+      .image(this.sprinklerX, this.sprinklerY, "sprinkler-head")
+      .setDisplaySize(32, this.sprinklerHeight)
+      .setOrigin(0.5, 1)
+      .setDepth(2);
 
-    this.add.rectangle(sprinklerX, sprinklerY + 10, 16, 20, 0x666666);
-    const head = this.add.circle(sprinklerX, sprinklerY, 12, 0xcc3333);
-
-    this.waterSpray = this.add.graphics();
-    this.drawWaterSpray(sprinklerX, sprinklerY);
+    this.waterSpray = this.add.graphics().setDepth(3);
+    this.drawWaterSpray(this.sprinklerX, this.getSprinklerSprayY());
 
     this.add
-      .text(sprinklerX, sprinklerY + 35, "Broken Sprinkler", {
+      .text(this.sprinklerX, this.sprinklerY + 12, "Broken Sprinkler", {
         fontSize: "11px",
         color: "#ffffff",
         backgroundColor: "#00000066",
         padding: { x: 4, y: 2 },
       })
-      .setOrigin(0.5);
+      .setOrigin(0.5)
+      .setDepth(2);
 
-    InteractionSystem.makeClickable(head, () => this.showActionMenu());
-    head.setInteractive({ useHandCursor: true });
+    InteractionSystem.makeClickable(this.sprinklerHead, () => this.showActionMenu());
+  }
+
+  private drawZoneValve(): void {
+    this.zoneValve = this.add
+      .image(520, 418, "sprinkler-valve")
+      .setDisplaySize(52, 40)
+      .setOrigin(0.5, 0.5)
+      .setDepth(2);
+
+    this.add
+      .text(520, 448, "Zone Valve", {
+        fontSize: "10px",
+        color: "#ffffff",
+        backgroundColor: "#00000066",
+        padding: { x: 4, y: 2 },
+      })
+      .setOrigin(0.5)
+      .setDepth(2);
+  }
+
+  private getSprinklerSprayY(): number {
+    return this.sprinklerY - this.sprinklerHeight;
   }
 
   private drawWaterSpray(x: number, y: number): void {
@@ -171,6 +199,7 @@ export class YardScene extends Phaser.Scene {
     this.progressText.setText(
       `Step ${current}/${total}: ${ACTION_LABELS[stepId]}`
     );
+    this.refreshTechnicianVariant();
   }
 
   private showActionMenu(): void {
@@ -244,19 +273,25 @@ export class YardScene extends Phaser.Scene {
     this.closeActionMenu();
 
     if (JobSystem.isCorrectStep(this.job, this.currentStepIndex, action)) {
+      this.confusedResetTimer?.remove();
+      this.confusedResetTimer = null;
+
       if (action === "inspect_broken_head") {
         this.feedbackText.setText(DialogueSystem.get("inspect_feedback"));
       } else if (action === "shut_off_zone") {
         this.waterSpray.clear();
         this.feedbackText.setText("Water shut off. Safe to work now.");
+      } else if (action === "dig_around_head") {
+        this.feedbackText.setText("That was a slog... you're covered in mud.");
       } else if (action === "test_zone") {
-        this.drawWaterSpray(420, 380);
+        this.drawWaterSpray(this.sprinklerX, this.getSprinklerSprayY());
         this.feedbackText.setText("Sprinkler tested — nice even spray pattern!");
       } else {
         this.feedbackText.setText(`Done: ${ACTION_LABELS[action]}`);
       }
 
       this.currentStepIndex++;
+      this.refreshTechnicianVariant();
 
       if (this.currentStepIndex >= this.job.requiredSteps.length) {
         this.showJobComplete();
@@ -265,24 +300,63 @@ export class YardScene extends Phaser.Scene {
       }
     } else {
       this.feedbackText.setText(DialogueSystem.get("wrong_action"));
+      this.showConfusedReaction();
     }
+  }
+
+  private showConfusedReaction(): void {
+    this.confusedResetTimer?.remove();
+    setTechnicianVariant(this.technicianSprite, "confused");
+    this.confusedResetTimer = this.time.delayedCall(1800, () => {
+      if (this.technicianSprite.active && this.technicianSprite.visible) {
+        this.refreshTechnicianVariant();
+      }
+      this.confusedResetTimer = null;
+    });
+  }
+
+  private isDirtyFromWork(): boolean {
+    const digIndex = this.job.requiredSteps.indexOf("dig_around_head");
+    return digIndex >= 0 && this.currentStepIndex > digIndex;
+  }
+
+  private isOnDigStep(): boolean {
+    return this.job.requiredSteps[this.currentStepIndex] === "dig_around_head";
+  }
+
+  private refreshTechnicianVariant(): void {
+    if (!this.technicianSprite.active || !this.technicianSprite.visible) {
+      return;
+    }
+
+    let variant: "front" | "dirty" | "shovel" = "front";
+    if (this.isDirtyFromWork()) {
+      variant = "dirty";
+    } else if (this.isOnDigStep()) {
+      variant = "shovel";
+    }
+
+    setTechnicianVariant(this.technicianSprite, variant);
   }
 
   private showJobComplete(): void {
     JobSystem.completeJob(this.job.id);
     this.updateHud();
     this.updateProgressText();
+    this.technicianSprite.setVisible(false);
 
     this.completeOverlay = this.add.container(0, 0);
+    this.completeOverlay.setDepth(20);
 
     const backdrop = this.add.rectangle(400, 300, 800, 600, 0x000000, 0.7);
+    backdrop.setInteractive();
     this.completeOverlay.add(backdrop);
 
-    const panel = this.add.rectangle(400, 300, 400, 260, 0xf5f0e8);
+    const panel = this.add.rectangle(380, 300, 420, 280, 0xf5f0e8);
     this.completeOverlay.add(panel);
 
     const title = this.add
-      .text(400, 210, "Job Complete!", {
+      .text(380, 210, "Job Complete!", {
         fontSize: "28px",
         color: "#2d5016",
         fontStyle: "bold",
@@ -292,8 +366,8 @@ export class YardScene extends Phaser.Scene {
 
     const reward = this.add
       .text(
-        400,
-        270,
+        380,
+        265,
         `+$${this.job.reward}  |  +${this.job.reputationReward} Reputation`,
         { fontSize: "16px", color: "#3d2914" }
       )
@@ -301,16 +375,18 @@ export class YardScene extends Phaser.Scene {
     this.completeOverlay.add(reward);
 
     const message = this.add
-      .text(400, 310, DialogueSystem.get("job_complete"), {
+      .text(380, 305, DialogueSystem.get("job_complete"), {
         fontSize: "14px",
         color: "#555555",
+        wordWrap: { width: 360 },
+        align: "center",
       })
       .setOrigin(0.5);
     this.completeOverlay.add(message);
 
-    const returnBtn = this.add.rectangle(400, 370, 180, 44, 0x6aaa5e);
+    const returnBtn = this.add.rectangle(380, 370, 180, 44, 0x6aaa5e);
     const returnText = this.add
-      .text(400, 370, "Return to Shop", {
+      .text(380, 370, "Return to Shop", {
         fontSize: "16px",
         color: "#ffffff",
       })
@@ -322,5 +398,8 @@ export class YardScene extends Phaser.Scene {
     InteractionSystem.addHoverHighlight(returnBtn, 0x6aaa5e, 0x7bbb6e);
 
     this.completeOverlay.add([returnBtn, returnText]);
+
+    const celebrateTech = addTechnicianSprite(this, 580, 440, 21, "thumbs-up");
+    this.completeOverlay.add(celebrateTech);
   }
 }
