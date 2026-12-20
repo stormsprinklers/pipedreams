@@ -1,0 +1,520 @@
+canvas.storyActor,
+.tvScreen canvas {
+  position: static;
+  background: none;
+  image-rendering: pixelated;
+  height: 100%;
+}
+.garageTech canvas.storyActor {
+  position: absolute;
+  inset: 0;
+}
+.bizPortrait {
+  position: relative;
+  overflow: hidden;
+  background: #f4c475;
+}
+.bizPortrait canvas,
+.headshot canvas {
+  position: absolute;
+  width: 183%;
+  height: auto;
+  top: -9%;
+  left: -42%;
+}
+.bizName {
+  display: flex;
+  align-items: center;
+  gap: 0.28em;
+  overflow-wrap: anywhere;
+}
+.brandMark {
+  display: block;
+  flex: none;
+  width: 1.55em;
+  aspect-ratio: 1;
+  border-radius: 20%;
+}
+.companySign {
+  position: absolute;
+  top: 32.75%;
+  left: 16.48%;
+  width: 18.1%;
+  height: 4.4%;
+  display: flex;
+  align-items: center;
+  box-shadow:
+    0 0 0 2px #462316,
+    inset 0 0 0 1px #ffda8f;
+  transform: rotate(0.9deg);
+  padding: 0.13%;
+}
+.companySign svg {
+  height: 100%;
+  width: auto;
+}
+.studio,
+.ledger,
+.film {
+  position: absolute;
+  inset: 0;
+  display: flex;
+  justify-content: center;
+  align-items: center;
+  background: #151024;
+  overflow: hidden;
+  font-size: clamp(18px, min(2.25vw, 3.2vh), 31px);
+}
+.studio {
+  justify-content: flex-end;
+  padding: 3vw;
+}
+.studio section,
+.ledger section,
+.storyWords {
+  position: relative;
+  display: grid;
+  gap: 0.62em;
+  width: min(46vw, 585px);
+  max-height: 94dvh;
+  overflow: auto;
+  padding: 1.08em;
+  scrollbar-color: #a05b35 #fad588;
+  border-radius: 13px;
+  animation: storyIn 0.4s;
+}
+.studio h1,
+.ledger h2,
+.storyWords p,
+.studio p,
+.ledger p {
+  margin: 0;
+}
+.studio h1 {
+  font-size: 1.5em;
+}
+.studio small,
+.storyWords small {
+  letter-spacing: 0.05em;
+  color: #9e4c2a;
+}
+.studio .wood,
+.ledger .wood,
+.storyWords .wood,
+.packChoices button {
+  padding: 0.48em 0.7em 0.58em;
+  font-size: 1.08em;
+}
+.studio button:disabled,
+.ledger button:disabled,
+.packChoices button:disabled {
+  opacity: 0.52;
+  cursor: default;
+}
+.brandInput,
+.storyActions,
+.ledger h2,
+.packChoices {
+  display: flex;
+  align-items: center;
+  gap: 0.5em;
+}
+.brandInput input {
+  font: inherit;
+  background: #fff9db;
+  color: var(--ink);
+  border: 3px solid #723925;
+  border-radius: 7px;
+  padding: 0.3em 0.4em;
+  width: 100%;
+  min-width: 0;
+}
+.brandInput .brandMark {
+  width: 2em;
+}
+.brandGrid {
+  display: grid;
+  grid-template-columns: repeat(10, 1fr);
+  gap: 0.3em;
+}
+.brandGrid button {
+  aspect-ratio: 1;
+  border: 2px solid #481f18;
+  border-radius: 22%;
+  background: #492719;
+}
+.brandGrid .brandMark {
+  width: 100%;
+}
+.brandGrid [aria-pressed="true"] {
+  outline: 3px solid #bf6224;
+  outline-offset: 1px;
+  box-shadow: 0 0 0 1px white;
+}
+.techBuilder {
+  display: grid;
+  grid-template-columns: 36% 1fr;
+  gap: 1em;
+}
+.headshot {
+  overflow: hidden;
+  position: relative;
+  border-radius: 8px;
+  background: linear-gradient(#224444, #658d74);
+  border: 3px solid #492719;
+}
+.headshot canvas {
+  top: 0;
+}
+.customFeature > div {
+  display: flex;
+  justify-content: space-between;
+  align-items: center;
+  background: #ffda85;
+  border-radius: 6px;
+}
+.customFeature button {
+  background: #75442e;
+  color: #ffe6a7;
+  border-radius: 5px;
+  line-height: 1.18em;
+  width: 1.3em;
+  font-size: 1.12em;
+}
+.customFeature + .customFeature {
+  margin-top: 0.24em;
+}
+.storyActions button:last-child {
+  flex: 1;
+}
+.ledger {
+  background: #170e1fc2;
+  z-index: 150;
+}
+.ledger section {
+  width: min(550px, 95vw);
+}
+.ledger progress {
+  width: 100%;
+  accent-color: #267454;
+}
+.ledger h2 {
+  font-size: 1.25em;
+  overflow-wrap: anywhere;
+}
+.dueSoon,
+.loanWarning {
+  color: #922e1b;
+  font-weight: bold;
+}
+.loanWarning {
+  width: 100%;
+  background: #ffe3a3;
+  font: normal 1em VT323;
+}
+.dispatch button.loanLink {
+  background: #294b47;
+  color: #ffedbb;
+  box-shadow: none;
+  padding: 0.24em;
+  margin: 0.3em 0;
+  display: grid;
+  gap: 0.2em;
+}
+.loanLink small {
+  color: #ffe9a1;
+}
+.filmStage {
+  position: relative;
+  width: min(100vw, 177.78dvh);
+  aspect-ratio: 16/9;
+  overflow: hidden;
+  container-type: inline-size;
+}
+.room,
+.tvScreen,
+.scoreboard,
+.filmProp,
+.couch,
+.reader,
+.waiting,
+.windowSeat,
+.walkIn {
+  position: absolute;
+  display: block;
+}
+.room {
+  inset: 0;
+  background: url(/assets/tiles/story-rooms.png) 0 0 / 200% 200%;
+  transform-origin: 50.98% 40.53%;
+  transition: transform 2.6s cubic-bezier(0.6, 0, 0.21, 1);
+  animation: storyIn 0.65s;
+}
+.room1 {
+  background-position: 100% 0;
+}
+.room2 {
+  background-position: 0 100%;
+}
+.room3 {
+  background-position: 100% 100%;
+  animation:
+    storyIn 0.7s,
+    flyBy 10s ease-out both;
+}
+.zoomTV {
+  transform: translate(-0.98%, 9.47%) scale(3.12, 3.31);
+}
+.tvScreen {
+  top: 25.3%;
+  left: 34.9%;
+  width: 32.3%;
+  height: 30.45%;
+  background: #101022;
+  color: #ffda8f;
+}
+.tvScreen canvas {
+  cursor: crosshair;
+  touch-action: none;
+}
+.scoreboard {
+  inset: 0;
+  background: #23133399;
+  display: grid;
+  place-content: center;
+  text-align: center;
+  font-size: 2.5cqw;
+}
+.filmProp {
+  aspect-ratio: 1;
+  background-image: url(/assets/tiles/story-props.png);
+  background-size: 300% 200%;
+}
+.couch,
+.reader,
+.waiting,
+.windowSeat {
+  aspect-ratio: 1;
+}
+.couch {
+  bottom: -8%;
+  left: 33%;
+  width: 36%;
+}
+.reader {
+  bottom: 16.5%;
+  left: 61.7%;
+  width: 31%;
+}
+.zoomTV .couch {
+  visibility: hidden;
+}
+.filmStage .mailScene {
+  position: absolute;
+  inset: 0;
+  width: 100%;
+  height: 100%;
+  pointer-events: none;
+  background: none;
+}
+.letterTarget {
+  position: absolute;
+  left: 81%;
+  top: 76%;
+  width: 7%;
+  height: 10%;
+  background: none;
+  border: 0;
+  box-shadow: none;
+}
+.willSheet {
+  position: absolute;
+  left: 50%;
+  translate: -50% 0;
+  width: min(89vw, 75vh, 790px);
+  height: 90dvh;
+  display: grid;
+  grid-template-rows: minmax(0, 1fr) auto;
+  padding: clamp(14px, 3vh, 38px);
+  color: #4f301e;
+  background: linear-gradient(93deg, #deb577, #fff0c6 6%, #ffe7b6 83%, #e5be7e);
+  border: 4px solid #743b22;
+  box-shadow:
+    inset 0 0 0 5px #eabd7a,
+    inset 0 0 0 7px #a0683c,
+    0 9px 0 #31192baa,
+    0 15px 50px #160a17bb;
+  animation: unfold 0.58s cubic-bezier(0.2, 0.8, 0.26, 1) both;
+}
+@keyframes unfold {
+  from {
+    transform: translateY(12vh) scale(0.43) rotate(-6deg);
+  }
+  to {
+    transform: none;
+  }
+}
+.letterScroll {
+  overflow-y: auto;
+  scrollbar-width: thin;
+  scrollbar-color: #a45b30 #f1cf91;
+  font:
+    clamp(17px, 2.6vh, 29px) / 1.52 Georgia,
+    serif;
+  padding: 0 5% 1em;
+  overflow-wrap: anywhere;
+}
+.letterHead,
+.letterScroll h2 {
+  font:
+    1.55em/1.25 "Pixelify Sans",
+    monospace;
+  text-align: center;
+  color: #70401e;
+}
+.letterHead {
+  border-block: 3px double #ae783e;
+  padding: 0.32em 0;
+  margin-top: 0.7em;
+  letter-spacing: 0.13em;
+  text-transform: uppercase;
+}
+.letterScroll .signed {
+  text-align: right;
+  font-style: italic;
+  font-size: 1.24em;
+}
+.letterScroll hr {
+  margin: 2em 0;
+  border: 0;
+  border-top: 3px double #b37748;
+}
+.willSheet footer {
+  display: flex;
+  gap: 0.55em;
+  padding-top: 0.6em;
+  justify-content: space-between;
+}
+.willSheet button {
+  padding: 0.46em;
+  font-size: clamp(16px, 2.4vh, 24px);
+}
+.brandInput {
+  white-space: nowrap;
+}
+@media (min-aspect-ratio: 1/1) {
+  .studio section:has(.techBuilder) {
+    gap: 0.42em;
+    padding: 0.9em;
+  }
+}
+.filmStage .runway,
+.filmStage .packingScene {
+  position: absolute;
+  inset: 0;
+  background: none;
+  pointer-events: none;
+}
+.waiting {
+  width: 40%;
+  left: 7%;
+  bottom: 1%;
+}
+.windowSeat {
+  width: 56%;
+  left: 3%;
+  bottom: -3%;
+}
+.filmStage .garageScene {
+  width: 100%;
+  height: 100%;
+  top: 0;
+  transform: none;
+  animation: light 1.1s;
+}
+canvas.walkIn {
+  inset: auto auto 13.8% 110%;
+  translate: -50% 0;
+  height: 48%;
+  width: auto;
+  background: none;
+  image-rendering: auto;
+  filter: drop-shadow(1px 4px 2px #2815259c);
+}
+.storyWords {
+  position: absolute;
+  bottom: 6%;
+  right: 4%;
+  width: min(43vw, 570px);
+  gap: 0.55em;
+}
+.mail .storyWords,
+.flight .storyWords {
+  width: min(29vw, 420px);
+  right: 2%;
+  bottom: 5%;
+}
+.mail .storyWords {
+  left: 2%;
+  right: auto;
+}
+.flight .storyWords {
+  right: 1.5%;
+  bottom: 2%;
+  font-size: 0.9em;
+}
+.storyWords p {
+  line-height: 1.08;
+}
+.packChoices button {
+  flex: 1;
+  border-radius: 7px;
+  background: #ffda89;
+  border: 2px solid var(--ink);
+}
+.packChoices .filmProp {
+  position: relative;
+  width: 100%;
+}
+@keyframes flyBy {
+  from {
+    transform: scale(1.08);
+  }
+  to {
+    transform: scale(1);
+  }
+}
+@keyframes storyIn {
+  from {
+    opacity: 0;
+  }
+  to {
+    opacity: 1;
+  }
+}
+@media (max-aspect-ratio: 1/1) {
+  .studio {
+    align-items: flex-end;
+    justify-content: center;
+  }
+  .studio section {
+    width: min(94vw, 540px);
+    max-height: 60dvh;
+    font-size: clamp(16px, 4.3vw, 23px);
+  }
+  .film {
+    align-items: flex-start;
+  }
+  .filmStage {
+    margin-top: 6dvh;
+  }
+  .film .storyWords {
+    bottom: 3dvh;
+    width: 94vw;
+    right: 3vw;
+    max-height: 43dvh;
+  }
+  .film.match {
+    align-items: center;
+  }
+}

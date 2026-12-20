@@ -1,33 +1,17 @@
 import type { Metadata } from "next";
-import { Geist, Geist_Mono } from "next/font/google";
+import "@fontsource/pixelify-sans/latin-700.css";
+import "@fontsource/vt323/latin-400.css";
 import "./globals.css";
-
-const geistSans = Geist({
-  variable: "--font-geist-sans",
-  subsets: ["latin"],
-});
-
-const geistMono = Geist_Mono({
-  variable: "--font-geist-mono",
-  subsets: ["latin"],
-});
+import "./story.css";
+import "./team.css";
+import "./title.css";
 
 export const metadata: Metadata = {
   title: "Pipe Dreams",
-  description: "A cozy sprinkler repair RPG",
+  description: "Run a neighborhood sprinkler repair business.",
+  icons: { icon: "/assets/ui/item6.png" },
 };
 
-export default function RootLayout({
-  children,
-}: Readonly<{
-  children: React.ReactNode;
-}>) {
-  return (
-    <html
-      lang="en"
-      className={`${geistSans.variable} ${geistMono.variable} h-full antialiased`}
-    >
-      <body className="min-h-full flex flex-col">{children}</body>
-    </html>
-  );
+export default function RootLayout({children}: {children: React.ReactNode}) {
+  return <html lang="en"><body>{children}</body></html>;
 }

@@ -1,0 +1,41 @@
+import { choices, levels } from "./difficulty";
+const pullTimes = choices
+  .map((level) => level + " " + levels[level].pullSeconds + " s")
+  .join(" · ");
+// Stable order follows the repair ids, including the original six calls.
+export const summaries = [
+  `Stop the affected zone if it’s running. Otherwise leave the timer on RUN. Close the main, expose the break, cut twice and keep a steady five taps per second (${pullTimes}). Sustained overload snaps the pipe. A pause releases the bend.`,
+  "Match the spray arc and reach to the lawn. On larger properties, stop the rotor in the green arc. Higher difficulties increase speed and narrow the target. Retry a missed stop.",
+  "Unscrew and lift the entire sprinkler slowly. A fast pull drops dirt into the riser. Run the zone and switch it off to flush before installing the new body.",
+  "Test at both solenoid connections. Close the main, unscrew the solenoid and fit the replacement. Removing it under pressure triggers a geyser.",
+  "Shut off the main. Loosen opposite cover screws in pairs, guide the grit off the diaphragm without hitting the center or screw holes, then tighten the cover evenly.",
+  `Close the main, uncover the mainline, cut out the split and flex the replacement into the coupling at five taps per second (${pullTimes}).`,
+  "Hold the wire stripper and release in green on each lead. Release early and the insulation stays on. Hold too long and the wire gets shorter. The splice seals automatically.",
+  "",
+  "Visit each marked head. Pull up the stem and drag the new nozzle onto it before it retracts. Tap rapidly to free a seated stem. Adjust the run time after converting the zone.",
+  "Compare inlet and outlet pressure. Pull out the screen, scrub every patch two or three times, and refit it. Below 95% clean, the customer is annoyed.",
+  "Measure pressure at the misting sprinkler, install a regulator in the zone supply and set it to 30 PSI.",
+  "The line bangs as the valve shuts. Measure the pressure spike, fit a regulator and adjust how quickly the valve closes.",
+  "The far grass gets wet while a ring near the head stays dry. Adjust the diffuser until the stream waters both distances.",
+  "Water runs down the driveway before the lawn can absorb it. Set the station to five minutes and enter three start times on the controller. Leave at least 20 minutes between the end of each cycle and the next start.",
+  "Only the lowest sprinkler dribbles after shutoff. Check the heads along the slope, install a check valve beneath the low head and reset its height.",
+  "Several heads keep seeping long after shutoff. Open the valve, replace its torn diaphragm and return spring, then reseat the cover.",
+  "A stem sticks above the lawn. Clean the seal, test spring return, replace the sticking body and adjust its height.",
+  "Water escapes from the backflow assembly. Compare the test points, clean the failed check seat, replace its seal and retest.",
+  "A freeze split the brass outlet. Locate the split, release the union, replace the outlet valve and check the assembly again.",
+  "The valve box is flooded. Drain it, locate the split bank, remove it and install a manifold with three individually removable valves.",
+  "Water keeps running down the shutoff sleeve. Check the valve travel and drain, then uncover and replace the failed stop after isolation.",
+  "The valve lid is buried. Connect the locator, follow the changing signal across the lawn, uncover the lid and mark it with a flag.",
+  "Water squirts from drip tubing. Plug the old emitter hole, cut out the tear, connect the ends, flush out dirt and close the tube.",
+  "The last tomatoes stay dry. Find the crushed bend, cut out the kink and join the ends with a barbed coupling. Balance the flow between two drip runs.",
+  "Drip fittings keep popping off. Compare the measured pressure with the tubing rating, install a reducer and adjust the outlet pressure.",
+  "The controller flashes an error. Trace the short to the solenoid, replace the solenoid, reconnect the wires and reset the fault.",
+  "The controller display is blank. Compare readings at the outlet, adapter and board, replace the faulty adapter and restore the start time.",
+  "The system works manually but misses morning watering. Restore the morning start and the run time on the controller.",
+  "Several zones stopped together. Trace the interrupted shared wire, reconnect the common return and seal the connection.",
+  "Station 1 runs the back lawn. Map the two stations, switch the controller off, loosen both screws and swap the red and yellow leads. Tighten both screws and test the front lawn. The white common wire stays connected.",
+  "Water drips from the brass housing seam. Locate the wet joint, remove the pinched seal, fit a replacement and retest.",
+  `One stream falls short near the tree. Compare the three sprays, uncover the pinched pipe and fit an offset around the root. Hold the green pace (${pullTimes}).`,
+  "The cap sits below the lawn. Clear the built-up soil, check how far the stem travels and raise the body to grass level.",
+  "The valve box slowly fills with water. Pump it out, trace the leak to the cracked solenoid housing and replace and reconnect the solenoid.",
+];

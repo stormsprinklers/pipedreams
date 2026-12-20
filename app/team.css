@@ -1,0 +1,662 @@
+.dispatch .garageGrid {
+  grid-template-columns: repeat(2, minmax(0, 1fr));
+  gap: clamp(7px, 1.3vh, 13px);
+  margin: 1.6vh 0;
+}
+.dispatch .garageGrid button {
+  padding: clamp(4px, 0.9vh, 12px) 2px;
+  gap: 3px;
+}
+.dispatch .garageGrid svg {
+  width: clamp(28px, 4.7vh, 51px);
+}
+.depot {
+  position: absolute;
+  inset: 0;
+  background: #30232a;
+  background-size: 100% 300%;
+  overflow: hidden;
+}
+.depot .companySign {
+  left: 5%;
+  top: 8%;
+  width: 35%;
+  height: auto;
+  aspect-ratio: 8;
+  transform: none;
+  box-shadow:
+    0 0 0 3px #f2b759,
+    0 0 0 7px #4b281b,
+    0 9px 0 6px #2e171397,
+    inset 0 0 0 3px #ffdb93;
+  padding: 0.2%;
+}
+.depotFloor {
+  position: absolute;
+  left: 0;
+  width: min(53vw, 97vw - clamp(470px, 44vw, 700px));
+  height: 100%;
+  bottom: 0;
+}
+.companyRide {
+  position: absolute;
+  bottom: 16%;
+  left: 0;
+  width: 150%;
+  aspect-ratio: 16/9;
+}
+.rustyRide {
+  position: absolute;
+  bottom: -3%;
+  width: 46%;
+  left: 6%;
+  aspect-ratio: 1.5;
+  background: none;
+  filter: drop-shadow(0 6px 3px #30182b99);
+}
+.chief,
+.coworker {
+  position: absolute;
+  bottom: 6%;
+  height: auto;
+  width: 24%;
+  aspect-ratio: 1/2;
+  left: 49%;
+  filter: drop-shadow(0 5px 2px #28132190);
+}
+.chief:before,
+.coworker:before {
+  content: "";
+  position: absolute;
+  bottom: 0;
+  left: 14%;
+  height: 4%;
+  width: 73%;
+  border-radius: 50%;
+  background: #2614258f;
+}
+.chief canvas.storyActor {
+  position: relative;
+}
+.coworker {
+  left: 71%;
+  width: 22%;
+  bottom: 9%;
+}
+.worker1 {
+  left: 5%;
+  bottom: 7%;
+}
+.worker2 {
+  left: 24%;
+  bottom: 3%;
+}
+.companyPane {
+  font-size: 0.96em;
+}
+.companyPane p {
+  line-height: 1.04;
+  margin: 10px 0;
+}
+.companyPane > button,
+.companyPane details button {
+  display: block;
+  width: 100%;
+  margin: 8px 0;
+}
+.officeTabs,
+.inlineActions,
+.assignment {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+}
+.officeTabs {
+  margin: 10px 0 14px;
+}
+.officeTabs button,
+.inlineActions button {
+  flex: 1;
+}
+.officeTabs button.hiringHelp {
+  flex: 0 0 2em;
+  border-radius: 50%;
+  padding: 0;
+  aspect-ratio: 1;
+}
+.officeTabs button[aria-pressed="true"] {
+  background: #29615b;
+  color: #fff3c2;
+  box-shadow:
+    inset 0 2px #6c9081,
+    0 3px #482318;
+}
+.hireCard {
+  padding: 0.6em 0.5em;
+  background: #ffdfa0;
+  border: 2px solid #bc7638;
+  box-shadow: 0 3px #e7a751;
+  border-radius: 8px;
+  margin: 12px 0;
+  display: flex;
+  gap: 0.66em;
+  align-items: center;
+}
+.hireCard.chosen {
+  background: #dfedae;
+  border-color: #789141;
+  box-shadow: 0 3px #b6c875;
+}
+.hireCard.staff {
+  background: linear-gradient(92deg, #ffce77, #ffe5ab 33%, #ffe8ba);
+}
+.hireCard .details {
+  display: grid;
+  gap: 0.28em;
+  flex: 1;
+  min-width: 0;
+}
+.hireCard b,
+.assignment b {
+  font-size: 0.93em;
+  display: block;
+}
+.hireCard small,
+.assignment small {
+  color: #65412d;
+  font-size: 0.88em;
+  line-height: 1;
+}
+.hireCard strong {
+  color: #245748;
+}
+.inlineActions {
+  flex-wrap: wrap;
+}
+.hireCard button {
+  font-size: 0.96em;
+  white-space: normal;
+  padding: 0.22em;
+}
+.staffSprite {
+  position: relative;
+  display: block;
+  flex: none;
+  width: 24%;
+  aspect-ratio: 0.565;
+  image-rendering: pixelated;
+}
+canvas.staffSprite {
+  background: none;
+  height: auto;
+  position: relative;
+  top: auto;
+}
+.coworker .staffSprite {
+  width: 100%;
+  height: 100%;
+  object-fit: contain;
+  object-position: bottom;
+}
+.slip .staffSprite {
+  width: 15%;
+}
+.note,
+.staffNotice,
+.payTalk {
+  display: block;
+  background: #ffdb88;
+  border-left: 5px solid #bc6c38;
+  padding: 0.35em;
+  margin: 0.35em 0;
+}
+.payTalk small {
+  display: block;
+  margin: 5px 0;
+}
+.propertyPhoto {
+  width: 32%;
+  aspect-ratio: 1;
+  background: url(/assets/tiles/warehouse-aisles.png) left top/200% 300%;
+  border: 3px solid #653324;
+  border-radius: 5px;
+}
+.teamSearch,
+.companyPane select {
+  font: inherit;
+  max-width: 100%;
+  min-width: 0;
+  width: 100%;
+  background: #fff6d2;
+  border: 2px solid #6c4226;
+  color: #452411;
+  border-radius: 4px;
+  padding: 0.1em 0.18em;
+}
+.assignment {
+  border-top: 2px solid #da9858;
+  padding: 10px 0;
+  justify-content: space-between;
+}
+.assignment > div {
+  flex: 1;
+}
+.assignment select,
+.assignment > small {
+  width: 38%;
+}
+.dispatchGo {
+  position: sticky;
+  bottom: 0;
+  z-index: 1;
+}
+.companyPane .dispatchGo:disabled {
+  background: #926b50;
+  opacity: 1;
+}
+.dispatch .staffNotice {
+  font-size: 0.9em;
+}
+.dispatch:has(.depot) .garageGrid button {
+  padding: 0.24em 0;
+}
+.dispatch:has(.depot) .garageGrid svg {
+  width: clamp(24px, 4vh, 42px);
+}
+@media (max-width: 980px) {
+  .depotFloor {
+    width: 51vw;
+  }
+  .depot .companySign {
+    width: 40vw;
+    left: 3vw;
+  }
+}
+@media (max-aspect-ratio: 1/1) {
+  .depot {
+    height: 44dvh;
+  }
+  .depotFloor {
+    width: min(86vw, 60dvh);
+  }
+  .depot .companySign {
+    width: 46vw;
+  }
+  .companyPane {
+    font-size: 18px;
+  }
+}
+
+/* Reserve the office's actual footprint. The aisle and controls share the
+   remaining space so neither can be hidden under the dispatch sheet. */
+.dispatch:has(> .depot):not([hidden]) {
+  display: grid;
+  grid-template-columns: minmax(0, 1fr) auto;
+  padding: 0;
+  background: #1d1925;
+}
+.dispatch:has(> .depot) > article {
+  margin: 0 1vw;
+  max-height: 96dvh;
+  padding: clamp(14px, 2.3vh, 24px);
+}
+.dispatch:has(> .depot) .garageGrid {
+  grid-template-columns: repeat(4, minmax(0, 1fr));
+  font-size: clamp(15px, 1.4vw, 20px);
+}
+.depot {
+  --dock: clamp(68px, 11dvh, 92px);
+  --bar: 0px;
+  position: relative;
+  height: 100dvh;
+  width: 100%;
+  container-type: inline-size;
+}
+.depot .aisle {
+  position: absolute;
+  top: var(--bar);
+  left: 0;
+  height: calc(100% - var(--bar) - var(--dock));
+  width: auto;
+  background: url(/assets/tiles/warehouse-aisles.png) repeat-x;
+  background-size: auto 300%;
+  touch-action: none;
+}
+.depot.touring {
+  --bar: clamp(68px, 10dvh, 92px);
+  position: absolute;
+  z-index: 12;
+}
+.dispatch:has(.touring) > article {
+  display: none;
+}
+.depot.touring .aisle {
+  cursor: pointer;
+}
+.fleetBay {
+  height: 100%;
+  position: absolute;
+  top: 0;
+  pointer-events: none;
+}
+.fleetBay .companySign {
+  width: 57%;
+  left: 21.5%;
+  top: 3%;
+  transform: none;
+}
+.bayNumber {
+  position: absolute;
+  top: 26%;
+  left: 50%;
+  translate: -50% 0;
+  font-size: clamp(15px, 2.6vh, 30px);
+  padding: 0.08em 0.52em;
+  color: #ffe2a6;
+  border: 2px solid #db9653;
+  border-radius: 5px;
+  background: #252736;
+  box-shadow: 0 3px #261a1b;
+}
+.bayTruck {
+  position: absolute;
+  width: 153%;
+  bottom: 22%;
+  left: -1%;
+  aspect-ratio: 16/9;
+}
+.bayTruck .rustyRide {
+  bottom: -5%;
+}
+.bayWorker {
+  position: absolute;
+  left: 72%;
+  width: 22%;
+  bottom: 19%;
+}
+.bayWorker canvas.staffSprite {
+  width: 100%;
+  filter: drop-shadow(1px 4px 1px #281515a1);
+}
+.aisleOwner {
+  position: absolute;
+  translate: -50% -100%;
+  height: 42%;
+  aspect-ratio: 1 / 2;
+  filter: drop-shadow(2px 4px 2px #281525b3);
+  pointer-events: none;
+}
+.aisleOwner canvas {
+  position: absolute;
+  inset: auto auto 0 50%;
+  translate: -50% 0;
+  width: auto;
+  height: 100%;
+  background: none;
+  image-rendering: auto;
+}
+.aisleOwner:not(.walking) .aisleWalk,
+.aisleOwner.walking .storyActor {
+  display: none;
+}
+.tourControls,
+.bayDock {
+  position: absolute;
+  left: 0;
+  width: 100%;
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  gap: clamp(4px, 1cqw, 14px);
+  padding: 6px clamp(5px, 1.5cqw, 24px) 10px;
+  background: #18464a;
+  box-shadow:
+    inset 0 3px #35686b,
+    inset 0 -3px #102a32;
+  color: #ffedba;
+  font-size: clamp(18px, 2.8vh, 25px);
+}
+.tourControls {
+  top: 0;
+  height: var(--bar);
+  border-bottom: 4px solid #532918;
+}
+.tourControls b {
+  margin-right: auto;
+  font-size: 1.08em;
+}
+.tourControls .wood,
+.tourControls select,
+.bayDock .wood {
+  color: var(--ink);
+  font: inherit;
+  padding: 0.3em 0.6em 0.45em;
+  white-space: nowrap;
+  min-width: 38px;
+}
+.tourControls .wood:disabled {
+  opacity: 0.55;
+}
+.tourControls select {
+  background: #ffefbc;
+  border: 3px solid #572e25;
+  border-radius: 7px;
+  width: min(46vw, 520px);
+  min-width: 0;
+  padding: 0.32em;
+  margin: 0;
+}
+.bayDock {
+  bottom: 0;
+  height: var(--dock);
+  border-top: 4px solid #532918;
+  background: #282335;
+}
+.bayDock > small {
+  text-align: center;
+  flex: none;
+}
+.bayStrip {
+  flex: 1;
+  display: flex;
+  min-width: 0;
+  height: 100%;
+  gap: 6px;
+  padding: 2px;
+  overflow-x: auto;
+  overscroll-behavior: contain;
+  scrollbar-width: none;
+  scroll-snap-type: x proximity;
+}
+.bayStrip::-webkit-scrollbar {
+  display: none;
+}
+.bayStrip button {
+  position: relative;
+  flex: 1 0 clamp(61px, 8cqw, 116px);
+  display: grid;
+  place-items: center;
+  height: 100%;
+  background: #43525c;
+  color: #ffefc5;
+  border: 2px solid #796455;
+  border-radius: 6px;
+  box-shadow:
+    inset 0 2px #647379,
+    inset 0 -3px #202237;
+  scroll-snap-align: start;
+}
+.bayStrip button[aria-pressed="true"] {
+  border-color: #ffcb61;
+  background: #236962;
+  box-shadow: inset 0 0 0 2px #143e40;
+}
+.bayStrip button span {
+  position: absolute;
+  top: 2px;
+  left: 3px;
+  font-size: clamp(14px, 1.8vh, 19px);
+  text-shadow: 1px 2px #191522;
+}
+.bayStrip button em {
+  font-style: normal;
+  font-size: 0.7em;
+  margin-top: 10px;
+}
+.bayStrip canvas.carPic {
+  position: absolute;
+  bottom: 6%;
+  width: 82%;
+  height: 85%;
+  object-fit: contain;
+  object-position: center bottom;
+  pointer-events: none;
+}
+.bayStrip button:focus-visible {
+  outline-offset: -4px;
+}
+.bayDock .pageBays {
+  font-size: 25px;
+  padding: 0 6px 5px;
+  min-width: 32px;
+}
+.bayDock .tourStart {
+  font-size: clamp(16px, 3.3cqw, 23px);
+}
+@container (min-width: 570px) {
+  .bayDock:has(.compactFleet) .pageBays {
+    display: none;
+  }
+}
+@container (max-width: 780px) {
+  .tourControls b,
+  .bayDock > small {
+    display: none;
+  }
+  .tourControls select {
+    flex: 1;
+  }
+}
+@container (max-width: 550px) {
+  .tourControls .wood,
+  .tourControls select {
+    padding: 0.3em 0.25em 0.42em;
+    font-size: 16px;
+    min-width: 30px;
+  }
+  .bayDock .tourStart {
+    padding: 0.36em 0.28em 0.45em;
+  }
+}
+.depot.overview .aisle {
+  visibility: hidden;
+}
+.overview .bayDock {
+  height: calc(100% - var(--bar));
+  padding: clamp(6px, 1vw, 16px);
+}
+.overview .bayDock > :not(.bayStrip) {
+  display: none;
+}
+.overview .bayStrip {
+  display: grid;
+  grid-template-columns: repeat(7, minmax(0, 1fr));
+  grid-auto-rows: minmax(75px, 1fr);
+  overflow-y: auto;
+  scroll-snap-type: none;
+  gap: clamp(4px, 0.75vh, 12px);
+}
+.overview .compactFleet {
+  grid-template-columns: repeat(3, minmax(0, 1fr));
+}
+.overview .bayStrip canvas.carPic {
+  height: 68%;
+  bottom: 25%;
+}
+.overview .bayStrip button small {
+  position: absolute;
+  bottom: 4%;
+  font-size: clamp(14px, 1.45vw, 21px);
+  max-width: 96%;
+  white-space: nowrap;
+  text-overflow: ellipsis;
+  overflow: hidden;
+}
+main:has(.touring) .previewDay {
+  left: 8px;
+  transform: none;
+  font-size: 13px;
+  padding: 1px 6px;
+}
+@media (max-aspect-ratio: 1/1) {
+  .dispatch:has(> .depot):not([hidden]) {
+    grid-template-columns: 100%;
+    grid-template-rows: 40dvh 60dvh;
+    align-items: center;
+    justify-items: center;
+  }
+  .dispatch:has(> .depot) > article {
+    max-height: calc(60dvh - 14px);
+    min-width: 0;
+    width: min(96vw, 550px);
+  }
+  .dispatch:has(> .depot) .garageGrid {
+    grid-template-columns: repeat(3, minmax(0, 1fr));
+  }
+  .depot:not(.touring) {
+    height: 40dvh;
+    --dock: 62px;
+  }
+  .depot.touring {
+    --bar: 78px;
+  }
+  .tourControls {
+    padding-top: 18px;
+  }
+  .depot.touring .aisle {
+    height: min(calc(100% - var(--bar) - var(--dock)), 115vw);
+    top: calc((100% + var(--bar) - var(--dock)) / 2);
+    translate: 0 -50%;
+  }
+  .overview .bayStrip {
+    grid-template-columns: repeat(5, minmax(0, 1fr));
+  }
+  .overview .compactFleet {
+    grid-template-columns: repeat(2, minmax(0, 1fr));
+  }
+}
+@media (max-aspect-ratio: 3/4) and (min-height: 620px) {
+  .depot.touring {
+    --dock: clamp(135px, calc(100dvh - 78px - 120vw), 29dvh);
+  }
+  .depot.touring:not(.overview) .bayStrip {
+    display: grid;
+    grid-auto-flow: column;
+    grid-auto-columns: calc((100% - 12px) / 3);
+    grid-template-rows: repeat(2, minmax(0, 1fr));
+  }
+  .depot.touring .aisle {
+    height: calc(100% - var(--bar) - var(--dock));
+    top: var(--bar);
+    translate: none;
+  }
+  .depot.touring .bayDock:has(.compactFleet) .pageBays {
+    display: none;
+  }
+}
+@media (max-height: 540px) {
+  .depot.touring {
+    --bar: 60px;
+    --dock: 58px;
+  }
+  .depot .bayNumber {
+    top: 22%;
+    font-size: 13px;
+  }
+  .tourControls {
+    padding-top: 12px;
+  }
+  .bayDock {
+    padding-block: 3px 5px;
+  }
+}

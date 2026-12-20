@@ -23,6 +23,7 @@ export class BootScene extends Phaser.Scene {
     this.load.image("tool-pipe-wrench", "/assets/tools/pipe-wrench.png");
     this.load.image("sprinkler-head", "/assets/irrigation/sprinkler-head.png");
     this.load.image("sprinkler-valve", "/assets/irrigation/sprinkler-valve.png");
+    this.load.image("job-posting", "/assets/ui/job-posting.png");
   }
 
   create(): void {

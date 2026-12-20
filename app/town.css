@@ -1,0 +1,501 @@
+article button.exploreTown {
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  gap: 0.5em;
+  background: #1f625b;
+  color: #fff1be;
+  box-shadow:
+    inset 0 2px #8db79b,
+    0 3px #753f24;
+}
+.town,
+.townViewport,
+.townShade {
+  position: absolute;
+  inset: 0;
+  overflow: hidden;
+}
+.town {
+  background: #201b2a;
+  font-size: clamp(19px, 1.7vw, 27px);
+  isolation: isolate;
+}
+.townViewport {
+  animation: light 0.4s ease-out;
+}
+.townWorld {
+  position: absolute;
+  width: 100%;
+  aspect-ratio: 1672/941;
+  background: center/100% 100% no-repeat;
+  cursor: crosshair;
+  transform-origin: top left;
+  container-type: inline-size;
+}
+.townWorld.Fall {
+  filter: sepia(0.16) saturate(1.07);
+}
+.townWorld.Winter {
+  filter: saturate(0.61) brightness(1.05);
+}
+.townWorld .townShadows {inset:0;}
+.townWorld canvas,
+.townPerson {
+  position: absolute;
+  background: none;
+  top: auto;
+  pointer-events: none;
+  image-rendering: pixelated;
+}
+.townWorld .townWeather {
+  inset: 0;
+  z-index: 940;
+}
+.townWorld .townCar {
+  width: 22%;
+  height: auto;
+  left: 8.3%;
+  bottom: 45%;
+  filter: drop-shadow(0 7px 2px #35193286);
+}
+.townWorld .townHero {
+  width: 6.55%;
+  height: auto;
+  transform: translate(-50%, -100%);
+  filter: drop-shadow(2px 4px 1px #341a3e87);
+}
+.townStop {
+  background: transparent;
+  position: absolute;
+  translate: -50% -50%;
+  white-space: nowrap;
+  font-size: clamp(16px, 1.55cqw, 30px);
+}
+.townStop:enabled:hover {
+  translate: -50% -50%;
+}
+.townStop span,
+.townHints span {
+  border: 2px solid #372037;
+  padding: 0.16em 0.46em 0.21em;
+  border-radius: 7px;
+  box-shadow: 0 3px #351b34a8;
+  background: #323040;
+  color: #fff4cb;
+  display: block;
+}
+.townStop.local {
+  width: 6.9%;
+  height: 16%;
+  margin-top: -4.5%;
+}
+.townStop .townPerson {
+  inset: 0;
+  object-fit: contain;
+  object-position: bottom;
+  filter: drop-shadow(2px 4px 1px #3c163878);
+}
+.townStop.local span {
+  position: absolute;
+  left: 50%;
+  bottom: 101%;
+  transform: translateX(-50%);
+}
+.townStop.local span,
+.townStop.nearby span,
+.townStop:hover span {
+  background: #fff0bf;
+  color: #3c211b;
+  border-color: #4a211c;
+}
+.townStop.local span:after,
+.townStop.landmark span:after {
+  content: "";
+  position: absolute;
+  left: calc(50% - 5px);
+  bottom: -6px;
+  width: 8px;
+  height: 8px;
+  border: solid #402331;
+  border-width: 0 2px 2px 0;
+  background: inherit;
+  transform: rotate(45deg);
+}
+.townStop.gate span {
+  border: 3px solid #44251e;
+  box-shadow:
+    inset 0 0 0 2px #ebad61,
+    0 4px #482326b0;
+  background: #175654;
+  color: #fff5c2;
+  padding: 0.34em 0.7em;
+}
+.gate.east {
+  right: 1%;
+  left: auto !important;
+  translate: 0 -50%;
+}
+.gate.west {
+  left: 1% !important;
+  translate: 0 -50%;
+}
+.gate:is(.east, .west):enabled:hover {
+  translate: 0 -50%;
+}
+.townStop.nearby span {
+  outline: 3px solid #ffcb54;
+}
+.gardenBloom {
+  position: absolute;
+  width: 8%;
+  aspect-ratio: 1;
+  translate: -50% -70%;
+  pointer-events: none;
+  background: url(/assets/tiles/climate.png) 0 50%/300% 300%;
+}
+.townHud {
+  position: absolute;
+  top: var(--gap);
+  left: var(--gap);
+  right: var(--gap);
+  display: flex;
+  align-items: flex-start;
+  gap: 10px;
+  pointer-events: none;
+}
+.townHud button,
+.townTitle,
+.townHints button {
+  display: flex;
+  align-items: center;
+  gap: 0.38em;
+  padding: 0.43em 0.68em 0.56em;
+}
+.townHud button,
+.townHints button {
+  pointer-events: auto;
+}
+.townTitle {
+  margin-right: auto;
+}
+.townTitle b {
+  font-size: 0.94em;
+}
+.townTitle small {
+  display: block;
+  color: #28604c;
+  margin-top: 3px;
+  font-size: 0.9em;
+}
+.townHints {
+  position: absolute;
+  bottom: var(--gap);
+  left: var(--gap);
+  pointer-events: none;
+  font-size: clamp(16px, 1.5vw, 24px);
+}
+.townHints.rightHints {
+  left: auto;
+  right: var(--gap);
+}
+.townHints span {
+  background: #261d33e6;
+  padding: 0.35em 0.65em;
+}
+.townHints kbd {
+  font: inherit;
+  background: #47302d;
+  color: #fff2bd;
+  padding: 1px 0.25em;
+  border-radius: 4px;
+}
+.townShade {
+  display: flex;
+  align-items: flex-end;
+  justify-content: center;
+  padding: clamp(16px, 4vh, 60px);
+  background: linear-gradient(#20173713, #20173781);
+  animation: focus-in 0.19s ease-out;
+}
+.townShade:has(.townMap) {
+  align-items: center;
+  background: #21142db5;
+}
+.townMap,
+.townTalk {
+  width: min(700px, 96vw);
+  position: relative;
+}
+.townTalk {
+  width: min(665px, 96vw);
+}
+.townLine {
+  display: flex;
+  gap: 0.7em;
+  align-items: center;
+}
+.townLine p {
+  cursor: pointer;
+  flex: 1;
+  margin: 0 0 8px;
+  min-height: 3.3em;
+}
+.neighborPortrait {
+  flex: none;
+  width: 18%;
+  aspect-ratio: 1;
+  background: #286861;
+  border: 3px solid #55311e;
+  border-radius: 6px;
+  overflow: hidden;
+  position: relative;
+}
+.neighborPortrait canvas {
+  width: 100%;
+  top: 0;
+  height: auto;
+}
+.townMap footer {
+  display: flex;
+  justify-content: space-between;
+  gap: 0.45em;
+  flex-wrap: wrap;
+  color: #225749;
+  font-size: 0.96em;
+  margin: 1em 0 0.5em;
+}
+.townMap {
+  width: min(95vw, 117dvh, 1050px);
+  padding: 16px 19px;
+}
+.townMap header {
+  margin-bottom: 9px;
+  padding-bottom: 6px;
+}
+.townMap footer {
+  margin: 10px 0 0;
+}
+.townMap > button {
+  margin-bottom: 5px;
+}
+.townAtlas {
+  position: relative;
+  background: url(/assets/tiles/town-village.png) center/100% 100%;
+  aspect-ratio: 1672/941;
+  border: 3px solid #5f311a;
+  border-radius: 6px;
+  container-type: inline-size;
+}
+.townAtlas button.pin {
+  position: absolute;
+  top: 43%;
+  left: 50%;
+  transform: translateX(-50%);
+  white-space: nowrap;
+  background: #ffedba;
+  padding: 0.28em 0.54em;
+  font-size: clamp(12px, 2.2cqw, 24px);
+  border: 2px solid #47291c;
+  box-shadow:
+    0 3px #562e22b3,
+    inset 0 0 0 2px #eab364;
+}
+.townAtlas button.pin::before {
+  content: "";
+  position: absolute;
+  left: 0;
+  bottom: 100%;
+  height: 11cqw;
+  width: 100%;
+}
+.townAtlas button.home {
+  left: 19%;
+}
+.townAtlas button.diner {
+  left: 82%;
+}
+.townAtlas button.garden {
+  top: 81%;
+}
+.townAtlas button.willow,
+.townAtlas button.orchard {
+  left: 20%;
+  top: 74%;
+}
+.townAtlas button.orchard {
+  left: 80%;
+}
+.townAtlas button.pin em {
+  display: block;
+  font:
+    0.95em VT323,
+    monospace;
+  white-space: normal;
+  max-width: 24cqw;
+}
+.mapButtons {
+  display: flex;
+  gap: 10px;
+}
+.mapButtons button {
+  flex: 1;
+}
+.townStop.local[hidden],
+.townStop.local.moving .townPerson,
+.townStop.local:not(.moving) .striding {
+  display: none;
+}
+.townStop.local .striding {
+  inset: 0;
+  width: 100%;
+  height: 100%;
+  filter: drop-shadow(2px 4px 1px #3c163878);
+}
+.townStop.local:hover,
+.townStop.local:focus-visible {
+  z-index: 980 !important;
+}
+.townStop.local span {
+  font-size: 0.9em;
+}
+.townAtlas button[aria-current] {
+  color: #ffeaae;
+  background: #184f4f;
+}
+.townAtlas small {
+  pointer-events: none;
+  position: absolute;
+  bottom: calc(100% + 6px);
+  left: 50%;
+  transform: translateX(-50%);
+  color: #fff5be;
+  background: #244445;
+  padding: 0.21em 0.55em;
+  border-radius: 5px;
+  font-size: 1em;
+  box-shadow: 0 2px #392231;
+}
+.townAtlas small:after {
+  content: "";
+  position: absolute;
+  left: calc(50% - 6px);
+  bottom: -6px;
+  border-top: 7px solid #244445;
+  border-inline: 6px solid transparent;
+}
+.inDiner {
+  align-items: center;
+  justify-content: flex-end;
+  background: #381824;
+}
+.counterArt {
+  position: absolute;
+  inset: 0;
+  margin: auto;
+  width: max(100vw, 177.69dvh);
+  height: max(56.28vw, 100dvh);
+  background: url(/assets/tiles/town-counter.png) center/100% 100%;
+  left: 50%;
+  transform: translateX(-50%);
+}
+.counterArt > div {
+  position: absolute;
+  top: 22%;
+  height: 53%;
+  width: 24%;
+  left: 19.6%;
+  overflow: hidden;
+}
+.counterArt canvas {
+  width: 100%;
+  height: auto;
+  top: 0;
+}
+.counterArt:after {
+  content: "";
+  position: absolute;
+  inset: 0;
+  background: url(/assets/tiles/town-counter.png) center / 100% 100%;
+  /* Counter lip, berries and the top pancake occlude the waitress. */
+  clip-path: polygon(
+    0 74.5%,
+    23% 74.5%,
+    24% 72%,
+    27% 70%,
+    28.8% 70%,
+    29.5% 66.4%,
+    31% 67.5%,
+    31.5% 69.6%,
+    33% 68.5%,
+    35% 70%,
+    37% 70%,
+    40% 72%,
+    41% 74.5%,
+    100% 74.5%,
+    100% 100%,
+    0 100%
+  );
+}
+.cafeTalk {
+  width: min(44vw, 565px);
+}
+.cafeTalk small {
+  display: block;
+  text-align: center;
+  color: #235939;
+}
+@media (max-aspect-ratio: 5/4) {
+  .inDiner {
+    align-items: flex-end;
+    justify-content: center;
+    background: #31212b;
+  }
+  .counterArt {
+    top: 0;
+    bottom: auto;
+    width: 155vw;
+    height: 87.24vw;
+    left: 50%;
+    transform: translateX(-31.5%);
+  }
+  .cafeTalk {
+    width: min(92vw, 620px);
+    max-height: 62dvh;
+  }
+}
+@media (max-width: 700px) {
+  .townHud {
+    flex-wrap: wrap;
+    gap: 5px;
+  }
+  .townHud button,
+  .townTitle {
+    padding: 7px 8px 10px;
+    font-size: 17px;
+  }
+  .townHud button svg {
+    display: none;
+  }
+  .townTitle .skyIcon {
+    display: none;
+  }
+  .townHints {
+    bottom: 9px;
+    max-width: 94vw;
+  }
+  .townMap,
+  .townTalk {
+    padding: 17px;
+    font-size: 19px;
+  }
+  .townAtlas button.pin {
+    font-size: clamp(9px, 2.75cqw, 14px);
+  }
+  .townMap {
+    padding: 12px;
+  }
+  .townMap footer {
+    font-size: 16px;
+  }
+}
