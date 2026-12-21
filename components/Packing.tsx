@@ -61,7 +61,7 @@ export function Packing({
   useEffect(() => {
     const c = ref.current!.getContext("2d")!;
     const images = ["story-pack", "story-luggage", "story-props", "story-hold"];
-    if (profile.beard === 2)
+    if (!profile.female && profile.beard === 2)
       images.push("story-pack-shaved", "story-hold-shaved");
     const [body, luggage, gear, grips, shaved, cleanGrips] = images.map((n) => {
       const cached = sheets.current.get(n);

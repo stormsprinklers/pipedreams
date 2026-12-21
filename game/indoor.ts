@@ -1,4 +1,5 @@
 import { dress, indoorAnchors, loadHair } from "./appearance";
+import { loadFaces } from "./technician";
 import type { Profile } from "./calls";
 
 let atlas: HTMLImageElement | undefined;
@@ -7,7 +8,10 @@ export async function indoorArt(profile: Profile) {
     atlas = new Image();
     atlas.src = "/assets/tiles/bay-walk.png";
   }
-  await Promise.all([atlas.decode(), profile.style && loadHair()]);
+  await Promise.all([
+    atlas.decode(),
+    profile.female ? loadFaces() : profile.style && loadHair(),
+  ]);
   return dress(atlas, "indoor", profile);
 }
 

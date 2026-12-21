@@ -32,14 +32,14 @@ function Standing({
   const [clean, setClean] = useState<HTMLImageElement>();
   const sheet = bay ? "bay-poses" : "story-actors";
   useEffect(() => {
-    if (profile.beard !== 2) return;
+    if (profile.female || profile.beard !== 2) return;
     const img = new Image();
     img.onload = () => setClean(img);
     img.src = "/assets/tiles/" + sheet + "-shaved.png";
     return () => {
       img.onload = null;
     };
-  }, [profile.beard, sheet]);
+  }, [profile.beard, profile.female, sheet]);
   const drawings = useCallback(
     (src: HTMLImageElement) => [
       {
@@ -53,7 +53,10 @@ function Standing({
         y: Math.floor(frame / 3) * 512,
         w: 512,
         h: height,
-        pose: (bay ? shopPoses : filmPoses)[frame],
+        pose:
+          bay && profile.female
+            ? { ...shopPoses[frame], collar: 297 }
+            : (bay ? shopPoses : filmPoses)[frame],
       },
     ],
     [kind, profile, bay, height, frame, clean, sheet],

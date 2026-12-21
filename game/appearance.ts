@@ -1,5 +1,6 @@
 import type { Profile } from "./calls";
-type Sheet =
+import { drawTechnician, facesReady } from "./technician";
+export type Sheet =
   | "indoor"
   | "fetch"
   | "hold"
@@ -440,8 +441,42 @@ function crownArt(color: number) {
   hairstyles.set(color, art);
   return art;
 }
-function addHair(c: CanvasRenderingContext2D, kind: Sheet, p: Profile) {
-  if (!p.style) return;
+function addHair(
+  c: CanvasRenderingContext2D,
+  kind: Sheet,
+  p: Profile,
+  src: Source,
+) {
+  if (!p.style && !p.female) return;
+  const field = kind === "walk" || kind === "idle" || kind === "splash";
+  const zoom = c.canvas.width / (kind === "walk" ? 1440 : 490);
+  const layout =
+    hairAnchors[kind] ??
+    faces(kind).map(
+      ([l, t, r, b, ...pupils]): Crown => [
+        ((l + r) * zoom) / 2,
+        t * zoom,
+        (r - l) * zoom,
+        (b - t) * zoom * (pupils.length === 4 ? 0.73 : 0.99),
+        !pupils.length ? 3 : pupils.length === 2 ? 2 : 0,
+      ],
+    );
+  if (p.female) {
+    drawTechnician(
+      c,
+      kind,
+      p,
+      layout,
+      {
+        skin: complexions[p.skin],
+        hair: hairTones[p.hair],
+        iris: iris[p.eyes],
+      },
+      within,
+      src,
+    );
+    return;
+  }
   const art = crownArt(p.hair);
   if (!art) return;
   const row = p.style - 1,
@@ -457,19 +492,6 @@ function addHair(c: CanvasRenderingContext2D, kind: Sheet, p: Profile) {
     [335, 330, 325, 330],
     [285, 312, 325, 275],
   ][row];
-  const field = kind === "walk" || kind === "idle" || kind === "splash";
-  const zoom = c.canvas.width / (kind === "walk" ? 1440 : 490);
-  const layout =
-    hairAnchors[kind] ??
-    faces(kind).map(
-      ([l, t, r, b, ...pupils]): Crown => [
-        ((l + r) * zoom) / 2,
-        t * zoom,
-        (r - l) * zoom,
-        (b - t) * zoom * (pupils.length === 4 ? 0.73 : 0.99),
-        !pupils.length ? 3 : pupils.length === 2 ? 2 : 0,
-      ],
-    );
   layout.forEach(([x, y, w, h, view, flip]) => {
     if (!w) return;
     const width = w * (row === 1 ? 1.12 : 1.02);
@@ -595,12 +617,14 @@ export function dress(
     (kind !== "pack" &&
       kind !== "fetch" &&
       kind !== "hold" &&
-      !(skin || hair || beard || outfit || eyes || p.style))
+      !(p.female || skin || hair || beard || outfit || eyes || p.style))
   )
     return src;
-  const shaved = beard === 2 && clean;
+  const shaved = !p.female && beard === 2 && clean;
   const key = [
     kind,
+    p.female,
+    p.female && facesReady(),
     p.style,
     !!styles?.complete && !!styles.naturalWidth,
     skin,
@@ -654,9 +678,16 @@ export function dress(
     }
   }
   const pixels = c.getImageData(0, 0, w, h);
-  applyPalette(pixels, kind, p, !!shaved);
+  // Female head sprites have their own hair and iris masks. The worker's
+  // original palette contributes only the exposed arms, neck and uniform.
+  applyPalette(
+    pixels,
+    kind,
+    p.female ? { ...p, hair: 0, eyes: 0, beard: 0 } : p,
+    !!shaved,
+  );
   c.putImageData(pixels, 0, 0);
-  addHair(c, kind, p);
+  addHair(c, kind, p, src);
   cache.set(src, { image: canvas, key });
   return canvas;
 }

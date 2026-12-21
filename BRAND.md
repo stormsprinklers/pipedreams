@@ -16,6 +16,8 @@ Open the relevant full-size files before making a new asset. Compare at the size
 
 ## Player identity and prologue
 
+The female technician uses [four hairstyles in four views](public/assets/tiles/technician-faces.png) with the same workwear and movement sheets. Register each head at the jaw and ear in [technician.ts](game/technician.ts). Keep the original painted neck, shadow and collar for each pose. Check both sides of the collar with gold and pine workwear, especially while breathing and looking down at the clipboard.
+
 Brown hair, a beard and denim are the default technician. Use the saved profile for every appearance, including passengers, portraits and reactions. Preserve the original atlas as the source of lighting and texture. Register new poses with the face and clothing masks in [appearance.ts](game/appearance.ts) and check them against the character editor with both light and deep complexions. Check the wrists, ears and neck as well as the face. Keep the selected company mark and name legible on the lower garage plaque and the business card.
 
 Use the [room paintings](public/assets/tiles/story-rooms.png), [actor poses](public/assets/tiles/story-actors.png) and [story props](public/assets/tiles/story-props.png) together. The apartment, bedroom, terminal and plane each occupy one quadrant of the room sheet. Actor and prop sheets each contain three columns and two rows. The apron of the TV should frame the last image of the match during the pullback. Reserve the [arcade sprites](public/assets/tiles/story-arena.png) and [arena textures](public/assets/tiles/story-court.png) for the game on the TV.

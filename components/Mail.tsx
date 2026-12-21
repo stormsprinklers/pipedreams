@@ -35,7 +35,10 @@ export function Mail({
     const fetch = picture("story-fetch"),
       open = picture("story-open"),
       walk = walkingSheet(2);
-    const clean = profile.beard === 2 ? picture("story-fetch-shaved") : null;
+    const clean =
+      !profile.female && profile.beard === 2
+        ? picture("story-fetch-shaved")
+        : null;
     let start = 0,
       reach = 0,
       frame = 0,
@@ -196,10 +199,12 @@ export function Mail({
 }
 export function Letter({
   name,
+  female,
   debt,
   done,
 }: {
   name: string;
+  female: boolean;
   debt: number;
   done: () => void;
 }) {
@@ -246,9 +251,9 @@ export function Letter({
         <hr />
         <h2>Last Will &amp; Testament</h2>
         <p>
-          To my nephew, {name}, I leave my sprinkler business in Springville,
-          together with the pickup, my tools, the customers in my green book and
-          the outstanding loan of{" "}
+          To my {female ? "niece" : "nephew"}, {name}, I leave my sprinkler
+          business in Springville, together with the pickup, my tools, the
+          customers in my green book and the outstanding loan of{" "}
           <strong>${(debt / 100).toLocaleString("en-US")}.</strong>
         </p>
         <p>

@@ -4,6 +4,7 @@ import { Difficulty } from "./Difficulty";
 import { Title } from "./Title";
 import { library, storeOptions, writeGame } from "@/game/files";
 import { loadHair } from "@/game/appearance";
+import { facesReady, loadFaces } from "@/game/technician";
 import { Winterize, winterGoal } from "./Winterize";
 import { Story } from "./Story";
 import { Ledger } from "./Ledger";
@@ -193,6 +194,10 @@ export default function Game() {
   const [category, browse] = useState(0);
   const [panel, setPanel] = useState<Panel>("");
   const [ready, setReady] = useState(false);
+  const [portraits, setPortraits] = useState<HTMLImageElement | null>();
+  function fetchPortraits() {
+    void loadFaces().then(setPortraits, () => setPortraits(null));
+  }
   const [daylightPreview, showDaylight] = useState(false);
   const [previewFloor, setPreviewFloor] = useState(false);
   const [preview, setPreview] = useState(false);
@@ -451,6 +456,7 @@ export default function Game() {
     return () => clearInterval(timer);
   }, [paused, save.difficulty]);
   useEffect(() => {
+    fetchPortraits();
     void loadHair().catch(() => warning(true));
     const restoreFrame = requestAnimationFrame(() => {
       try {
@@ -683,8 +689,9 @@ export default function Game() {
   }, []);
   // Do not decode the field atlases or run a hidden game loop in the
   // title, film, garage or warehouse. Keep the yard mounted through repairs.
+  const loadingPortrait = save.profile.female && (!portraits || !facesReady(portraits));
   const inYard =
-    ready && !intro && !locked && mode !== "supplier" && !save.shop.covering;
+    ready && !loadingPortrait && !intro && !locked && mode !== "supplier" && !save.shop.covering;
   useEffect(() => {
     if (!inYard) return;
     return yard(
@@ -931,6 +938,14 @@ export default function Game() {
           change={setSave}
           returning={slot >= 0}
         />
+      ) : loadingPortrait ? (
+        <div className="paper" role="status">
+          {portraits === null ? (
+            <button className="wood" onClick={fetchPortraits}>
+              Retry loading technician
+            </button>
+          ) : "Loading technician…"}
+        </div>
       ) : intro ? (
         <>
           <Story save={save} update={setSave} />

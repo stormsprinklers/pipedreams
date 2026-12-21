@@ -319,6 +319,7 @@ export function timerTime(minute: number) {
 export const originalProfile = {
   company: "Pipe Dreams",
   name: "Alex",
+  female: false,
   style: 0,
   color: "#18616a",
   mark: 2,

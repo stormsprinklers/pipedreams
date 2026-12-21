@@ -31,6 +31,7 @@ const features = [
   ["outfit", "Workwear", ["Denim", "Pine", "Brick", "Slate", "Gold", "Plum"]],
   ["eyes", "Eyes", ["Brown", "Blue", "Green", "Gray"]],
 ] as const;
+const womenStyles = ["Ponytail", "Bob", "Curly bun", "Pixie"];
 function Editor({ save: s, update }: Props) {
   const p = s.profile;
   const change = (patch: Partial<Profile>) =>
@@ -147,11 +148,30 @@ function Editor({ save: s, update }: Props) {
               />
             </label>
             <div className="techBuilder">
-              <div className="headshot">
-                <Actor profile={p} frame={1} />
+              <div className="ownerPreview">
+                <div className="headshot">
+                  <Actor profile={p} frame={1} />
+                </div>
+                <div role="group" aria-label="Technician">
+                  {[false, true].map((female) => (
+                    <button
+                      key={String(female)}
+                      aria-pressed={female === p.female}
+                      onClick={() => {
+                        cue("click");
+                        change({ female });
+                      }}
+                    >
+                      {female ? "Female" : "Male"}
+                    </button>
+                  ))}
+                </div>
               </div>
               <div>
-                {features.map(([key, title, labels]) => {
+                {features.map(([key, title, choices]) => {
+                  if (key === "beard" && p.female) return null;
+                  const labels =
+                    key === "style" && p.female ? womenStyles : choices;
                   const cycle = (n: number) => {
                     cue("click");
                     change({
@@ -421,6 +441,7 @@ export function Story({ save: s, update }: Props) {
       {reading ? (
         <Letter
           name={p.name}
+          female={p.female}
           debt={s.loan.original}
           done={() => advance("pack")}
         />

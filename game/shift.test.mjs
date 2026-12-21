@@ -395,6 +395,14 @@ test("owner name, haircut and color survive save, reload and the next morning", 
   assert.equal(old.profile.hair, 2);
   assert.equal(old.profile.company, "Valley");
   assert.equal(old.profile.name, "Alex");
+  assert.equal(old.profile.female, false);
+});
+test("the female technician keeps her appearance across reloads and days", () => {
+  for (const style of [0, 1, 2, 3]) {
+    const profile = { ...initial.profile, female: true, name: "Mia", skin: 4, hair: 3, eyes: 2, style, outfit: 5 };
+    const loaded = restore(JSON.parse(JSON.stringify({ ...initial, profile })));
+    assert.deepEqual(tomorrow(loaded).profile, profile);
+  }
 });
 test("the chosen difficulty sets the original principal only once", () => {
   for (const [difficulty, amount] of [
@@ -2323,6 +2331,39 @@ test("each neighbor walks on open paths, has a unique front door and goes home",
   assert.equal(town.townAction(late, "chen"), late);
   assert.equal(tomorrow(town.goTo(late, "")).town.minute, 0);
 });
+test("pre-character-update saves retain all progress through the first autosave", async () => {
+  const { slots, library, writeGame } = await import("./files.ts");
+  const profile = { ...initial.profile, name: "Lee", company: "Valley", style: 2, beard: 1 };
+  delete profile.female;
+  const previous = {
+    ...initial, profile, day: 42, minute: 173, cash: 12530, revenue: 38600,
+    mode: "work", greeted: true, route: [1, 0, 3], call: 1, stage: 2,
+    work: { step: 2, values: { depth: 3 } }, learnedRepairs: [1, 3],
+    completedJobs: 58, reviews: [5, 5, 3, 5], rep: 90,
+    inventory: initial.inventory.map((n, i) => i === 4 ? 6 : n),
+    loan: { ...initial.loan, original: 1000000, principal: 920000, dueDay: 60 },
+    shop: { ...initial.shop, tier: 1, rentDay: 55 }, due: [55, 64, 0, 0, 0, 0],
+  };
+  const data = new Map(slots.map((key, i) => [key, JSON.stringify({ ...previous, cash: previous.cash + i })]));
+  const storage = {
+    getItem: (k) => data.get(k) ?? null,
+    setItem: (k, v) => data.set(k, v),
+  };
+  for (const [slot, key] of slots.entries()) {
+    const before = new Map(data);
+    const expected = JSON.parse(before.get(key));
+    expected.profile.female = false;
+    const loaded = library(storage).games[slot];
+    assert.deepEqual(data, before);
+    assert.deepEqual(loaded, expected);
+    writeGame(storage, slot, loaded);
+    assert.deepEqual(library(storage).games[slot], expected);
+    for (const other of slots) {
+      if (other !== key) assert.equal(data.get(other), before.get(other));
+    }
+  }
+});
+
 test("title menu isolates new games, respects mute and preserves the original file", async () => {
   const { slots, library, writeGame, storeOptions } = await import(
     "./files.ts"

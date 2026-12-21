@@ -2,7 +2,25 @@ import assert from "node:assert/strict";
 import { test } from "node:test";
 import { fileURLToPath } from "node:url";
 import sharp from "sharp";
-import { applyPalette, indoorAnchors } from "./appearance.ts";
+import { registerHooks } from "node:module";
+registerHooks({
+  resolve(id, context, next) {
+    return next(id === "./technician" ? "./technician.ts" : id, context);
+  },
+});
+const { applyPalette, indoorAnchors } = await import("./appearance.ts");
+const { keepCollar } = await import("./technician.ts");
+
+test("female portraits keep the painted neck and both collar points in every garage pose", () => {
+  for (const [pose, left, neck, right, jaw] of [
+    [0, [239, 273], [289, 283], [321, 273], [260, 232]],
+    [1, [710, 274], [756, 281], [803, 274], [756, 234]],
+    [2, [1187, 273], [1247, 285], [1275, 281], [1253, 244]],
+  ]) {
+    for (const pt of [left, neck, right]) assert.ok(keepCollar(pose, ...pt));
+    assert.equal(keepCollar(pose, ...jaw), false);
+  }
+});
 
 test("indoor frames keep a clear gutter and a planted sole", async () => {
   const { data, info } = await sharp(

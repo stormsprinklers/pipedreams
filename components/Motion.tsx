@@ -1,5 +1,6 @@
+import { eyelid, portraitEyes } from "@/game/technician";
 import { useEffect, useRef, type CSSProperties } from "react";
-import type { Eye, Pose } from "@/game/motion";
+import type { Pose } from "@/game/motion";
 import { acting, clerkPose, rumble, staffBlink } from "@/game/motion";
 import { paintPickup } from "@/game/yard";
 import { vehicleFrame } from "@/game/calls";
@@ -59,99 +60,6 @@ function sheet(w: number, h: number) {
   return el.getContext("2d")!;
 }
 
-// Two indexed pixel cels following the field technician's closed drawing.
-// Dot = keep the painted pixel. Sample the character's own palette after
-// applying the saved complexion so the same cels work in every uniform.
-const lids = [
-  [
-    "...sssssssssssssss...",
-    ".ssmmmmmmmmmmmmmmmss.",
-    "ssmmmhhhhhhhhhhmmmms.",
-    "smmmmhhhhhhhhhhmmmms.",
-    "ssmmmmmmmmmmmmmmmmms.",
-    "s##smmmmmmmmmmmmms##s",
-    ".####sssssssssss####.",
-    "...###############...",
-    "....ss.........ss....",
-    ".....................",
-    ".....................",
-    ".....................",
-    ".....................",
-    ".....................",
-    ".....................",
-  ],
-  [
-    "...sssssssssssssss...",
-    ".ssmmmmmmmmmmmmmmmss.",
-    "smmmmmmmmmmmmmmmmmms.",
-    "smmmmmhhhhhhhhmmmmms.",
-    "smmmmhhhhhhhhhhmmmms.",
-    "smmmmhhhhhhhhhhmmmms.",
-    "smmmmmmmmmmmmmmmmmms.",
-    "ms###smmmmmmmms###smm",
-    "mm####sssssssss###smm",
-    "mmmms############smmm",
-    "mmmmms###########smmm",
-    "mmmmms========ssmmmmm",
-    ".mmmmmmmmmmmmmmmmmmm.",
-    "..mmmmmmmmmmmmmmmmm..",
-    "....mmmmmmmmmmmmm....",
-  ],
-];
-function eyelid(c: CanvasRenderingContext2D, [x, y, w, h]: Eye, phase: number) {
-  const area = c.getImageData(x, y, w, h);
-  const { data } = area;
-  // A warm midtone from the margins excludes the pupil, highlight
-  // and eyebrow. The upper lid catches less light than the cheek.
-  const samples: number[] = [];
-  for (let i = 0; i < data.length; i += 4) {
-    const x = (i / 4) % w,
-      y = Math.floor(i / 4 / w);
-    if (x > w * 0.18 && x < w * 0.82 && y > h * 0.13 && y < h * 0.86) continue;
-    if (
-      data[i + 3] > 225 &&
-      data[i] > 60 &&
-      data[i] > 1.18 * data[i + 1] &&
-      data[i + 1] > data[i + 2] * 1.06
-    )
-      samples.push(i);
-  }
-  if (!samples.length) return;
-  samples.sort((a, b) => data[a] - data[b]);
-  const mid = samples[Math.floor(samples.length * 0.75)];
-  const skin = data.slice(mid, mid + 3);
-  const cel = lids[phase - 1];
-  for (let j = 0; j < h; j++)
-    for (let i = 0; i < w; i++) {
-      const k =
-        cel[Math.floor((j * cel.length) / h)][
-          Math.floor((i * cel[0].length) / w)
-        ];
-      if (k === ".") continue;
-      const p = (w * j + i) * 4;
-      const tint =
-        k === "#"
-          ? 0.105
-          : k === "="
-            ? 0.34
-            : k === "s"
-              ? 0.91
-              : k === "h"
-                ? 1.055
-                : 1;
-      // Retain the original modelling around the edges of the lids.
-      if (
-        k === "m" &&
-        data[p] > skin[0] * 0.74 &&
-        data[p] > data[p + 1] * 1.12 &&
-        data[p + 1] > data[p + 2] * 1.06
-      )
-        continue;
-      for (let n = 0; n < 3; n++) data[p + n] = skin[n] * tint;
-    }
-  c.putImageData(area, x, y);
-}
-
 export type Drawing = {
   src: Sprite;
   x: number;
@@ -166,7 +74,8 @@ export type Drawing = {
 export function performer(c: CanvasRenderingContext2D, d: Drawing) {
   const { x, y, w, h, src, pose } = d;
   const pages: HTMLCanvasElement[] = [];
-  const { collar, fold, eyes, bounds = [0, w] } = pose;
+  const { collar, fold, bounds = [0, w] } = pose;
+  const eyes = portraitEyes(src, x, y) ?? pose.eyes;
   const [left, right] = bounds;
   return (lift: number, lid: number) => {
     if (!pages[lid]) {
