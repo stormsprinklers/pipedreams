@@ -159,6 +159,7 @@ export function PipeArt({
 }
 
 export function PipePull({
+  pauseMs = 0,
   difficulty,
   root,
   title,
@@ -170,6 +171,7 @@ export function PipePull({
   controls,
   guided,
 }: {
+  pauseMs?: number;
   difficulty: Difficulty;
   root: boolean;
   title: string;
@@ -201,7 +203,8 @@ export function PipePull({
   useEffect(() => {
     if (!active) return;
     let id = 0;
-    function step(t: number) {
+    function step(timestamp: number) {
+      const t = timestamp - pauseMs;
       // Recoil tracks the display clock. Only real input earns time.
       draw(t);
       const b = beat.current;
@@ -223,8 +226,9 @@ export function PipePull({
     }
     id = requestAnimationFrame(step);
     return () => cancelAnimationFrame(id);
-  }, [active, outcome, release.time, duration]);
-  function tap(time: number) {
+  }, [active, outcome, release.time, duration, pauseMs]);
+  function tap(timestamp: number) {
+    const time = timestamp - pauseMs;
     const prev = beat.current;
     if (outcome) return;
     const next = pullBeat(prev, time, difficulty);

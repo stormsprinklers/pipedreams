@@ -2126,13 +2126,10 @@ article button.suggested {
     20px "VT323",
     monospace;
 }
-.signalMeter .beatMeter {
-  background: linear-gradient(
-    to right,
-    #84808c 60%,
-    #6db446 60% 94%,
-    #ad6248 94%
-  );
+.signalMeter .beatMeter i {
+  /* Interpolation would put the visible marker behind the scored frame. */
+  transition: none;
+  transform: translateX(-50%);
 }
 .photo .beatMeter {
   height: 3cqw;
@@ -2173,6 +2170,16 @@ article button.suggested {
   to {
     transform: translateX(-400px);
   }
+}
+/* The four mist fans start at 84%, 85.5%, 86.6% and 84.8% of the cell. */
+.nozzleMist .waterStrip {
+  animation: nozzleMist 340ms steps(1, end) infinite;
+}
+@keyframes nozzleMist {
+  0% { transform: translate(0, 0); }
+  25% { transform: translate(-100px, -1.5px); }
+  50% { transform: translate(-200px, -2.6px); }
+  75% { transform: translate(-300px, -0.8px); }
 }
 .console .startSlots {
   display: flex;
@@ -2295,6 +2302,31 @@ canvas.garageWindow {
   color: #ffe69c;
   border-radius: 0 0 7px 7px;
   font-size: 14px;
+}
+.pauseIcon {
+  display: block;
+  width: 40%;
+  height: 48%;
+  background: linear-gradient(to right, var(--ink) 36%, transparent 36% 64%, var(--ink) 64%);
+  filter: drop-shadow(0 2px #fff1ad);
+}
+.pauseTab {
+  position: absolute;
+  z-index: 91;
+  left: 6px;
+  top: 6px;
+  width: 40px;
+  height: 40px;
+  display: grid;
+  place-items: center;
+}
+.pauseScreen {
+  z-index: 100;
+  background: #182129cc;
+  text-align: center;
+}
+.pauseScreen article {
+  width: min(350px, 94vw);
 }
 
 

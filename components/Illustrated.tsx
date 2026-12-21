@@ -1,9 +1,11 @@
+import { Scene as ServiceScene, Prop } from "./ServiceSprites";
 import { Sprite, Water, RotorJet } from "./Sprites";
 import { repairKind, stationOpen, testZone, type Save } from "@/game/calls";
 import { systems } from "@/game/layout";
 import {
   isRotor,
   rotorWindow,
+  sprayPressure,
   cleanliness,
   mesh,
   passes,
@@ -675,78 +677,39 @@ function Hydraulics({ s, v, p }: Scene) {
         <Note x={300} y={357} text={cleanliness(v) + "% clean"} />
       </g>
     );
-  if (mist && step === 0)
+  if (mist && step === 0) {
+    const psi = sprayPressure(s, p ? v.signal : 0);
     return (
       <g>
-        <Tile id={9} />
-        <Tile id={10} x={374} y={66} w={118} h={118} crop="242 54 150 150" />
-        <g transform="translate(221 100) rotate(67)">
-          <Water row={3} x={-115} y={-213} w={230} h={218} />
-        </g>
-        <Note x={431} y={213} text="71 PSI" />
-      </g>
-    );
-  if (mist)
-    return (
-      <g>
-        <Ground />
-        <defs>
-          <clipPath id="regulator">
-            <path d="M-11 -106H11V-88L23 -76L28 -50L44 -39V-24L55 -18V24L27 27V43L19 48V61H-19V48L-28 42V27H-55V-22L-44 -25V-40L-25 -50L-21 -76L-11 -88Z" />
-          </clipPath>
-        </defs>
-        <g strokeWidth="4">
-          <rect
-            x="-5"
-            y="161"
-            width="246"
-            height="40"
-            fill="url(#steelMetal)"
-          />
-          <rect
-            x="359"
-            y="161"
-            width="246"
-            height="40"
-            fill="url(#steelMetal)"
-          />
-          {[222, 359].map((x) => (
-            <g key={x}>
-              <rect
-                x={x}
-                y="156"
-                width="20"
-                height="50"
-                fill="url(#brassMetal)"
-              />
-              <path d={"M" + (x + 7) + " 156v50"} stroke="#8a5028" />
-            </g>
-          ))}
-        </g>
-        <path
-          d="M245 181H355"
-          stroke="#ffde91"
-          strokeWidth="5"
-          strokeDasharray="8 7"
-        />
-        <g
-          transform={
-            "translate(" + (p?.[0] ?? 104) + " " + (p?.[1] ?? 283) + ")"
-          }
-        >
-          <g clipPath="url(#regulator)">
-            <Tile
-              id={10}
-              x={-55}
-              y={-107}
-              w={110}
-              h={169}
-              crop="102 60 171 281"
-            />
+        <image href="/assets/tiles/pressure-test.png" width="600" height="392" preserveAspectRatio="xMidYMid slice" />
+        {psi > 0 && (
+          <g className="nozzleMist" transform="translate(344 61) rotate(85)">
+            <Water row={3} x={-134} y={-288} w={268} h={343} />
+          </g>
+        )}
+        <g transform="translate(162 187)" stroke="none" fill="#382722" textAnchor="middle">
+          <g fontSize="16">
+            <text x="-32" y="36">0</text>
+            <text y="-39">50</text>
+            <text x="32" y="36">100</text>
+          </g>
+          <text y="65" fontSize="21">{psi} PSI</text>
+          <g transform={"rotate(" + (psi * 2.68 - 134) + ")"}>
+            <image href="/assets/tiles/pressure-needle.png" x="-28" y="-74" width="56" height="84" />
           </g>
         </g>
       </g>
     );
+  }
+  if (mist && op.type === "drag") {
+    const [x, y] = p ?? op.from;
+    return (
+      <g>
+        <ServiceScene sheet="brass" id={3} />
+        <Prop part="regulator" x={x} y={y - 60} w={244} />
+      </g>
+    );
+  }
   if (step === 0)
     return (
       <g>

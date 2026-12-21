@@ -81,6 +81,15 @@ function Adjustment({
               ? "Short of flag"
               : "Even coverage"
           : op.label;
+  if (id === 11)
+    return (
+      <>
+        <Scene sheet="brass" id={3} />
+        <Prop part="regulator" x={300} y={155} w={244} />
+        <Prop part="knob" x={300} y={260} w={158} angle={angle} />
+        <Tag x={455} y={295} label={n + " PSI"} />
+      </>
+    );
   return (
     <>
       {id === 13 ? (

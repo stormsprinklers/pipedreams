@@ -237,6 +237,7 @@ export function Winterize({
                 stop();
               }}
               onPointerCancel={stop}
+              onLostPointerCapture={stop}
             >
               {holding
                 ? elapsed >= mist

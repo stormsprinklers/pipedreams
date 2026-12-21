@@ -40,7 +40,11 @@ import {
   learning,
   repairs,
   operation,
+  meterReading,
+  regulatorAnchor,
+  signalBand,
   signalLevel,
+  stableSignal,
   snapPipe,
   targetPattern,
   trace,
@@ -55,12 +59,14 @@ import { PartIcon } from "./PartIcon";
 
 export function Workbench({
   save: s,
+  pauseMs = 0,
   previewTension,
   update,
   open,
   tone,
 }: {
   previewTension?: number;
+  pauseMs?: number;
   save: Save;
   update: (s: Save) => void;
   open: (
@@ -78,6 +84,7 @@ export function Workbench({
   const lastScoop = useRef(0);
   const contact = useRef(0);
   const [signal, measure] = useState(0);
+  const [missedSignal, markMiss] = useState<number | null>(null);
   const [preview, show] = useState<{ v: Values; p: Point } | null>(null);
   const [feedback, tell] = useState("");
   const [fracture, setFracture] = useState(false);
@@ -102,15 +109,16 @@ export function Workbench({
     (op.type === "stem" && !!values.raised) ||
     ((movingHead || op.type === "strip") && !!preview);
   const [frame, animate] = useState(0);
+  const rotorStart = useRef<number | null>(null);
   useEffect(() => {
     if (!timed) return;
     let id = 0,
       last = -Infinity;
-    let origin: number | undefined;
-    const run = (t: number) => {
+    const run = (now: number) => {
+      const t = now - pauseMs;
       if (t - last >= 15) {
-        origin ??= t;
-        animate(rotor ? t - origin : t);
+        rotorStart.current ??= t;
+        animate(rotor ? t - rotorStart.current : t);
         last = t;
         if (op.type === "stem" && stemY(values, t) >= 238) return;
       }
@@ -118,11 +126,12 @@ export function Workbench({
     };
     id = requestAnimationFrame(run);
     return () => cancelAnimationFrame(id);
-  }, [timed, op.type, values, rotor]);
+  }, [timed, op.type, values, rotor, pauseMs]);
   const [startTime, startHold] = useState(0);
   const liftElapsed = Math.max(0, frame - startTime);
   const v: Values = {
     ...values,
+    signal,
     // Let the body catch up when the player reaches the top early.
     travel:
       movingHead && i === 1
@@ -152,14 +161,17 @@ export function Workbench({
       "Certified retest",
     ].includes(op.label);
   const holding = !!preview && measuring;
+  const steady = holding && stableSignal(signal);
   useEffect(() => {
     if (!holding) return;
-    const ticker = setInterval(
-      () => measure(signalLevel(performance.now() - contact.current)),
-      24,
-    );
-    return () => clearInterval(ticker);
-  }, [holding]);
+    let id: number;
+    const tick = (now: number) => {
+      measure(signalLevel(Math.max(0, now - pauseMs - startTime)));
+      id = requestAnimationFrame(tick);
+    };
+    id = requestAnimationFrame(tick);
+    return () => cancelAnimationFrame(id);
+  }, [holding, startTime, pauseMs]);
 
   const target = testZone(s);
   const needWater = op.gate === "live" && !stationOpen(s, target);
@@ -241,8 +253,9 @@ export function Workbench({
         : measuring || timed
           ? s.work.values
           : trace(s, path.current).v,
-      p:
-        kind === 29 && op.type === "drag" && dist(path.current[0], op.from) > 44
+      p: kind === 10 && op.type === "drag"
+        ? regulatorAnchor(op, path.current[0], p) ?? op.from
+        : kind === 29 && op.type === "drag" && dist(path.current[0], op.from) > 44
           ? op.from
           : p,
     });
@@ -262,6 +275,7 @@ export function Workbench({
   function stopRotor() {
     if (!ready || !rotor || shot?.complete) return;
     if (shot) {
+      rotorStart.current = null;
       animate(0);
       setShot(null);
       tell("");
@@ -283,29 +297,31 @@ export function Workbench({
   function release(e: PointerEvent<SVGSVGElement>) {
     if (!path.current.length || !e.currentTarget.hasPointerCapture(e.pointerId))
       return;
-    add(e);
-    if (measuring) {
-      const level = signalLevel(e.timeStamp - contact.current);
-      if (level < 60 || level > 94) {
-        path.current = [];
-        show(null);
-        tell("Reading unstable. Hold and release in green.");
-        tone(false);
-        return;
-      }
+    if (!ready) {
+      path.current = [];
+      show(null);
+      tell(condition || "Equipment missing from truck.");
+      return;
     }
-    const result = trace(
-      s,
-      path.current,
-      e.timeStamp - contact.current,
-      e.timeStamp,
-    );
+    add(e);
+    // Score the same frame that positioned the marker, even on slow devices.
+    const result = measuring
+      ? meterReading(s, path.current, signal)
+      : trace(s, path.current, e.timeStamp - pauseMs - contact.current, e.timeStamp - pauseMs);
     path.current = [];
     show(null);
+    if (!result) {
+      markMiss(signal);
+      tell(signal < signalBand.low
+        ? "Released in gray. Hold until the marker reaches green."
+        : "Released in red. Try again on either green pass.");
+      tone(false);
+      return;
+    }
     finish(
       result.v,
       result.complete,
-      hint || comparing || kind <= 10 ? result.msg : "",
+      hint || comparing || measuring || kind <= 10 ? result.msg : "",
     );
   }
   const gestures = {
@@ -380,6 +396,8 @@ export function Workbench({
     if (pattern)
       return "Drag the pearl on the rim to change the arc. Rotate the center screw handle to reach the next sprinkler. Check coverage when the spray fits the lawn.";
     if (op.type === "probe") {
+      if (measuring && op.nodes.length === 1)
+        return op.hint + " Hold anywhere on the picture and release in green.";
       const measured = op.nodes.filter((_, n) => v["p" + i + "." + n]).length;
       const next = op.nodes.find((_, n) => !v["p" + i + "." + n]);
       const point = next ?? op.nodes[op.fault];
@@ -422,6 +440,7 @@ export function Workbench({
   if ((cadence && ready) || fracture)
     return (
       <PipePull
+        pauseMs={pauseMs}
         difficulty={s.difficulty}
         root={kind === 31}
         title={job.title}
@@ -484,8 +503,8 @@ export function Workbench({
               stopRotor();
               return;
             }
-            contact.current = e.timeStamp;
-            startHold(e.timeStamp);
+            contact.current = e.timeStamp - pauseMs;
+            startHold(contact.current);
             cue(
               op.type === "dig"
                 ? "dig"
@@ -504,6 +523,7 @@ export function Workbench({
                         : "ratchet",
             );
             if (measuring) {
+              markMiss(null);
               measure(0);
             }
             lastScoop.current = e.timeStamp;
@@ -520,6 +540,10 @@ export function Workbench({
               add(e);
           }}
           onPointerUp={release}
+          onLostPointerCapture={() => {
+            path.current = [];
+            show(null);
+          }}
           onPointerCancel={() => {
             path.current = [];
             show(null);
@@ -534,9 +558,18 @@ export function Workbench({
         <figcaption>
           {measuring && ready && (
             <div className="signalMeter">
-              Hold contact · Release in green
-              <div className="beatMeter">
-                <i style={{ left: (holding ? signal : 0) + "%" }} />
+              {steady
+                ? "Steady · Release now!"
+                : op.nodes.length === 1
+                  ? "Hold on picture · Release in green"
+                  : "Hold contact · Release in green"}
+              <div
+                className="beatMeter"
+                style={{
+                  backgroundImage: `linear-gradient(to right, #84808c ${signalBand.low}%, #6db446 ${signalBand.low}% ${signalBand.high}%, #ad6248 ${signalBand.high}%)`,
+                }}
+              >
+                <i style={{ left: (holding ? signal : missedSignal ?? 0) + "%" }} />
               </div>
             </div>
           )}
@@ -587,6 +620,7 @@ export function Workbench({
         )}
         {kind === 3 && i > 0 && <p>Meter · OL — open circuit</p>}
         <div role="status" className="fieldNote">
+          {kind === 10 && i > 0 && <div><b>71 PSI recorded · Rated 30 PSI</b></div>}
           {short ? (
             <>
               <PartIcon name={goods[needed].icon} /> {goods[needed].name} ×

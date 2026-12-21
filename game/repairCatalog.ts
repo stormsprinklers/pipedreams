@@ -14,7 +14,7 @@ export const summaries = [
   "",
   "Visit each marked head. Pull up the stem and drag the new nozzle onto it before it retracts. Tap rapidly to free a seated stem. Adjust the run time after converting the zone.",
   "Compare inlet and outlet pressure. Pull out the screen, scrub every patch two or three times, and refit it. Below 95% clean, the customer is annoyed.",
-  "Measure pressure at the misting sprinkler, install a regulator in the zone supply and set it to 30 PSI.",
+  "Run the zone and hold anywhere on the sprinkler picture. Release in green when the needle settles. Isolate the supply, fit the regulator between the pipes and set it to 30 PSI.",
   "The line bangs as the valve shuts. Measure the pressure spike, fit a regulator and adjust how quickly the valve closes.",
   "The far grass gets wet while a ring near the head stays dry. Adjust the diffuser until the stream waters both distances.",
   "Water runs down the driveway before the lawn can absorb it. Set the station to five minutes and enter three start times on the controller. Leave at least 20 minutes between the end of each cycle and the next start.",

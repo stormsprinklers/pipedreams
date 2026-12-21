@@ -13,7 +13,7 @@ import { Sky } from "./Weather";
 import { firstContract, venues } from "@/game/layout";
 import { AudioScene, VolumeControls, cue } from "./AudioScene";
 import { PartIcon } from "./PartIcon";
-import { useEffect, useEffectEvent, useState } from "react";
+import { Activity, useEffect, useEffectEvent, useState } from "react";
 import {
   goods,
   tomorrow,
@@ -217,6 +217,16 @@ export default function Game() {
   const baseName = save.shop.tier ? "Warehouse" : "Garage";
   const shoppingEarly = beforeRoute(save) && panel === "Supply House";
   const locked = mode === "schedule" || mode === "garage" || atGarage;
+  const [breakTime, setBreakTime] = useState({ since: 0, elapsed: 0 });
+  const onBreak = breakTime.since !== 0;
+  function pauseDay() {
+    const now = performance.now();
+    setBreakTime((b) => b.since ? b : { ...b, since: now });
+  }
+  function resumeDay() {
+    const now = performance.now();
+    setBreakTime((b) => b.since ? { since: 0, elapsed: b.elapsed + now - b.since } : b);
+  }
   const required = missing(save);
   const needed = required < 0 ? undefined : required;
   const time = clock(minute),
@@ -372,12 +382,26 @@ export default function Game() {
     save: save.shop.covering ? { ...save, mode: "schedule" as const } : save,
     spot: markerSpot(save),
     splash,
+    frozen: onBreak,
     paused:
-      intro || ledger || splash || !!panel || locked || mode === "supplier",
+      onBreak || intro || ledger || splash || !!panel || locked || mode === "supplier",
     driving,
   }));
   const action = useEffectEvent(inspect);
   const keys = useEffectEvent((e: KeyboardEvent) => {
+    const pauseKey = e.key.toLowerCase() === "p" && !e.ctrlKey && !e.metaKey && !e.altKey;
+    if (onBreak) {
+      if (!e.repeat && (pauseKey || e.key === "Escape")) {
+        e.preventDefault();
+        resumeDay();
+      }
+      return;
+    }
+    if (canPause && pauseKey && !e.repeat && !(e.target instanceof HTMLInputElement)) {
+      e.preventDefault();
+      pauseDay();
+      return;
+    }
     if (!ready || document.querySelector(".depot.touring")) return;
     if (
       !intro &&
@@ -431,7 +455,7 @@ export default function Game() {
     setSave(travel);
     tone();
   });
-  const paused =
+  const canPause = !(
     daylightPreview ||
     intro ||
     ledger ||
@@ -440,12 +464,24 @@ export default function Game() {
     (locked && !atGarage) ||
     !ready ||
     panel === "Settings" ||
-    panel === "Reset";
+    panel === "Reset"
+  );
+  const paused = onBreak || !canPause;
+  useEffect(() => {
+    if (paused) return;
+    const away = () => {
+      if (document.hidden) pauseDay();
+    };
+    away();
+    document.addEventListener("visibilitychange", away);
+    return () => document.removeEventListener("visibilitychange", away);
+  }, [paused]);
   useEffect(() => {
     if (paused) return;
     const minuteLength = minuteMs(save.difficulty);
     let last = performance.now();
     const timer = window.setInterval(() => {
+      if (document.hidden) return;
       const now = performance.now(),
         delta = Math.floor((now - last) / minuteLength);
       if (delta > 0) {
@@ -579,26 +615,28 @@ export default function Game() {
           setReady(true);
           return;
         }
-        if (practice === "arc" || practice === "pipe") {
+        if (practice === "arc" || practice === "pipe" || practice === "pressure") {
           const level = params.get("difficulty");
           const arc = practice === "arc";
+          const id = arc ? 1 : practice === "pressure" ? 10 : 0;
+          const pipe = practice === "pipe";
           setPreview(true);
           setSave({
             ...initial,
             difficulty: validLevel(level) ? level : initial.difficulty,
-            route: [arc ? 1 : 0],
+            route: [id],
             coverageRound: arc ? 3 : 0,
             appointments: [90],
             mode: "work",
             results: ["On time"],
-            inventory: requirements(arc ? 1 : 0),
+            inventory: requirements(id),
             greeted: true,
             located: true,
-            main: arc,
+            main: !pipe,
             enabled: true,
-            zone: arc ? 1 : 0,
-            stage: arc ? 0 : 2,
-            work: arc
+            zone: pipe ? 0 : 1,
+            stage: pipe ? 2 : 0,
+            work: !pipe
               ? initial.work
               : { step: 2, values: { cutL: 212, cutR: 388, bonded: 1 } },
           });
@@ -867,7 +905,7 @@ export default function Game() {
           Unable to save. Check browser storage.
         </div>
       )}
-      {preview && !intro && (
+      {preview && !intro && !onBreak && (
         <button
           className="previewDay"
           onClick={() => window.location.assign("/")}
@@ -911,8 +949,8 @@ export default function Game() {
       )}
       <AudioScene
         song={title ? "title" : store ? "supply" : locked ? "garage" : "yard"}
-        music={save.chapter === "match" ? 0 : save.music}
-        effects={save.effects}
+        music={onBreak || save.chapter === "match" ? 0 : save.music}
+        effects={onBreak ? 0 : save.effects}
         spray={
           !intro &&
           mode === "work" &&
@@ -1000,9 +1038,23 @@ export default function Game() {
                 }
               />
             )}
+            {onBreak && (
+              <div className="shade pauseScreen" role="dialog" aria-modal="true" aria-label="Game paused">
+                <article className="paper">
+                  <h1>Game paused</h1>
+                  <p>{date.season} {date.date} · {time}</p>
+                  <button autoFocus className="primary" onClick={resumeDay}>Resume</button>
+                </article>
+              </div>
+            )}
+            {canPause && !onBreak && (panel || locked || store) && (
+              <button className="wood pauseTab" aria-label="Pause game" title="Pause (P)" onClick={pauseDay}>
+                <span className="pauseIcon" />
+              </button>
+            )}
+            <Activity mode={onBreak ? "hidden" : "visible"}>
             <div
               className={driving ? "leaving" : ""}
-              style={{ display: "contents" }}
               inert={ledger}
             >
               <div
@@ -1058,6 +1110,11 @@ export default function Game() {
                   </span>
                 </button>
                 <nav>
+                  {canPause && !panel && (
+                    <button className="wood" aria-label="Pause game" title="Pause (P)" onClick={pauseDay}>
+                      <span className="pauseIcon" />
+                    </button>
+                  )}
                   {menu.map((label, i) => (
                     <button
                       key={label}
@@ -1139,6 +1196,7 @@ export default function Game() {
                 <Workbench
                   key={kind + "-" + save.issue}
                   save={save}
+                  pauseMs={breakTime.elapsed}
                   update={(next) => {
                     if (next.work.values.blast && !save.work.values.blast) {
                       setPanel("");
@@ -1926,6 +1984,7 @@ export default function Game() {
                   </div>
                 )}
             </div>
+            </Activity>
           </>
         )
       )}

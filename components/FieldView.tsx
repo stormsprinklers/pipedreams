@@ -173,7 +173,7 @@ export function FieldView({
                 (k === 1 && !fixed && i === 1 && v.radius === undefined);
               return (
                 <g key={x}>
-                  {jet &&
+                  {jet && !(k === 10 && !fixed) &&
                     (rotorProperty(current(s), s.coverageRound) ? (
                       <RotorStream
                         x={x}

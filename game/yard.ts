@@ -35,6 +35,7 @@ export const names = [
 ];
 type View = {
   splash: boolean;
+  frozen?: boolean;
   save: Save;
   paused: boolean;
   driving: boolean;
@@ -629,6 +630,13 @@ export function yard(
       world = venue?.width ?? 1600,
       depth = venue?.height ?? 900,
       index = site(current(save), save.coverageRound);
+    if (s.frozen) {
+      reset();
+      target = null;
+      last = t;
+      frame = requestAnimationFrame(draw);
+      return;
+    }
     if (
       save.chapter !== "ready" ||
       ["schedule", "garage", "supplier", "restocking"].includes(save.mode)
@@ -1043,7 +1051,6 @@ export function yard(
         continue;
       if (n === task.spot - 9 && issue === 11) oval("#b79943a0", a, b, 65, 30);
       if (!n && issue === 12) wet(2, a, b + 34, 138, 68);
-      if (!n && issue === 9 && on) wet(3, a, b, 114, 89);
       const raised = on || (!n && job === 16 && save.stage < 3);
       if (
         job === 15 &&
@@ -1072,6 +1079,10 @@ export function yard(
         box("#91ed70", a - 5, b - 6, 10, 4);
       if (!on) continue;
       const fault = n === (venue ? task.spot - 9 : 0) && save.stage < 3;
+      if (job === 10 && fault) {
+        wet(3, a, b - 17, 114, 89);
+        continue;
+      }
       const target = "badArc" in task && task.index === n ? task : null;
       const arc =
         target && save.stage < 3

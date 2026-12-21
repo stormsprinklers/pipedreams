@@ -287,6 +287,8 @@ const {
   toggleBleed,
   syncWater,
   signalLevel,
+  meterReading,
+  sprayPressure,
   mesh,
   cleanliness,
   isRotor,
@@ -1482,6 +1484,49 @@ const bench = (id, step = 0, values = {}) => ({
   route: [id],
   work: { step, values },
   inventory: requirements(id),
+});
+test("misting head accepts both green passes and advances from the visible reading", () => {
+  const s = { ...bench(10), zone: 1, main: true };
+  const drift = [[201, 157], [406, 294]];
+  for (const ms of [540, 692, 846, 954, 1100, 1260, 2340]) {
+    const displayed = signalLevel(ms);
+    assert.equal(sprayPressure(s, displayed), 71);
+    const reading = meterReading(s, drift, displayed);
+    assert.ok(reading.complete);
+    const next = commit(s, reading.v, reading.complete);
+    assert.equal(next.work.values["p0.0"], 1);
+    assert.equal(operation(next).label, "Pressure regulator");
+  }
+  for (const ms of [0, 539, 847, 900, 953, 1261, 1800])
+    assert.equal(meterReading(s, drift, signalLevel(ms)), null);
+  assert.equal(meterReading(s, [], 75), null);
+  for (const off of [{ ...s, main: false }, { ...s, zone: 0 }]) {
+    assert.equal(sprayPressure(off, 75), 0);
+    assert.equal(commit(off, {}, true), off);
+  }
+  assert.equal(sprayPressure({ ...s, zone: 0, bleeds: [1] }, 75), 71);
+});
+test("a regulator grabbed by its gauge tracks the sockets through installation", () => {
+  const s = bench(10, 1);
+  assert.equal(trace(s, [[128, 143], [300, 215]]).complete, false);
+  const fit = trace(s, [[128, 143], [300, 79]]);
+  assert.ok(fit.complete);
+  const tuning = commit(s, fit.v, true);
+  const dial = operation(tuning);
+  const angle = ((30 - dial.start) * 300) / (dial.max - dial.min);
+  const adjusted = trace(tuning, arcPath([300, 260], angle));
+  assert.equal(adjusted.v.psi, 30);
+  assert.equal(commit(tuning, adjusted.v, adjusted.complete).stage, 3);
+});
+test("separate pressure gauges keep the point pressed when a finger drifts", () => {
+  const s = { ...bench(9), main: true, zone: 1 };
+  const first = meterReading(s, [[100, 112], [500, 112]], 72);
+  assert.equal(first.v["p0.0"], 1);
+  assert.equal(first.v["p0.1"], undefined);
+  assert.equal(first.complete, false);
+  const next = commit(s, first.v, false);
+  assert.ok(meterReading(next, [[500, 112], [290, 300]], 80).complete);
+  assert.equal(meterReading(next, [[290, 300]], 80).complete, false);
 });
 test("rotor wrench, full lift, insertion and final grade follow the body", () => {
   let s = { ...bench(2), coverageRound: 1 };

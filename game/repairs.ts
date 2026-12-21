@@ -438,13 +438,13 @@ export const repairs: Op[][] = [
     probe(
       "Pressure gauge",
       "Measure operating pressure at the misting head. The spray nozzle is rated for 30 PSI.",
-      [[433, 126, "HEAD", "71 PSI"]],
+      [[162, 187, "HEAD", "71 PSI"]],
       0,
     ),
     drag(
       "Pressure regulator",
-      [104, 283],
-      [300, 181],
+      [128, 279],
+      [300, 215],
       "Fit the pressure regulator on the zone supply.",
       "main",
     ),
@@ -1269,6 +1269,36 @@ export function signalLevel(ms: number) {
   const phase = ms % 1800;
   return Math.min(phase, 1800 - phase) / 9;
 }
+export const signalBand = { low: 60, high: 94 };
+// The pipe sockets are the alignment point, even when grabbing the gauge.
+export function regulatorAnchor(
+  op: Extract<Op, { type: "drag" }>, start: Point, end: Point,
+): Point | null {
+  const dx = start[0] - op.from[0], dy = start[1] - op.from[1];
+  if (Math.abs(dx) > 117 || dy < -203 || dy > 83 ||
+      (Math.abs(dx) > 56 && (dy < -52 || dy > 43))) return null;
+  return [end[0] - dx, end[1] - dy];
+}
+export function stableSignal(level: number) {
+  return level >= signalBand.low && level <= signalBand.high;
+}
+export function sprayPressure(s: Save, level: number) {
+  if (!s.main || !stationOpen(s, testZone(s))) return 0;
+  // The dial settles at operating pressure while the probe is stable.
+  if (stableSignal(level)) return 71;
+  return Math.round(71 + 5 * Math.sin(level * 0.36));
+}
+export function meterReading(s: Save, path: Stroke, displayed: number) {
+  const op = operation(s);
+  if (op.type !== "probe" || !path.length || !stableSignal(displayed))
+    return null;
+  // A single gauge is already connected. With multiple test points, keep
+  // contact with the point pressed even if the pointer drifts on release.
+  const index = op.nodes.length === 1 ? 0 : probeIndex(op, path[0]);
+  if (index < 0) return trace(s, path);
+  const [x, y] = op.nodes[index];
+  return trace(s, [[x, y]]);
+}
 // Timings in milliseconds. Four recent intervals absorb natural variations
 // between fingers. Only measured time in the target band earns progress.
 export const rhythm = {
@@ -1597,6 +1627,11 @@ export function trace(s: Save, path: Stroke, elapsed = 1100, now = 10000) {
       );
     }
     case "drag": {
+      if (kind === 10) {
+        const anchor = regulatorAnchor(op, start, end);
+        if (!anchor) return fail("Grab the brass regulator.");
+        return result(dist(anchor, op.to) < 36, "Line up both ends with the pipe sockets.");
+      }
       if (op.item === "Travel test" || op.item === "Spring test") {
         if (dist(start, op.from) > 55)
           return fail("Grab the nozzle at the center of the cap.");
