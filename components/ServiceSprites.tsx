@@ -42,6 +42,21 @@ export function Scene({
   );
 }
 
+// Full scenes keep the test points, threads and mounting hardware together.
+export function TestRig({ id }: { id: 0 | 1 | 2 | 3 }) {
+  return (
+    <svg
+      width={600}
+      height={392}
+      viewBox={[(id % 2) * 768 + 3, Math.floor(id / 2) * 512 + 5, 762, 502].join(" ")}
+      preserveAspectRatio="none"
+      overflow="hidden"
+    >
+      <image href="/assets/tiles/test-rigs.png" width="1536" height="1024" />
+    </svg>
+  );
+}
+
 // Props are centered on their interaction anchors. The original transparent margins
 // remain part of each frame so turning a fitting never changes its size.
 const parts = {
@@ -84,6 +99,9 @@ export function Prop({
 }: { part: Part } & Placement) {
   const [file, index] = parts[part];
   const crops: Partial<Record<Part, number[]>> = {
+    diaphragm: [0, 0, 418, 382],
+    torn: [418, 0, 418, 382],
+    spring: [836, 0, 418, 382],
     valve: [76, 380, 272, 414],
     header: [419, 447, 414, 270],
     pump: [889, 392, 346, 387],
@@ -113,7 +131,7 @@ export function Prop({
   ];
   const height = h === w ? (w * rect[3]) / rect[2] : h;
   return (
-    <g transform={"translate(" + x + " " + y + ") rotate(" + angle + ")"}>
+    <g style={{ filter: "drop-shadow(2px 4px 2px #180e1a80)" }} transform={"translate(" + x + " " + y + ") rotate(" + angle + ")"}>
       <svg
         x={-w / 2}
         y={-height / 2}

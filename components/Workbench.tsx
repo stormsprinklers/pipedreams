@@ -25,8 +25,13 @@ import {
   canWork,
   isRotor,
   headTravel,
+  liftedStem,
+  grit,
+  gritPosition,
   liftTime,
   stripDepth,
+  stripBand,
+  releaseRepair,
   stemY,
   sweepAngle,
   rotorWindow,
@@ -42,8 +47,9 @@ import {
   operation,
   meterReading,
   regulatorAnchor,
-  signalBand,
-  signalLevel,
+  meterBand,
+  meterLevel,
+  replacingHead,
   stableSignal,
   snapPipe,
   targetPattern,
@@ -52,7 +58,7 @@ import {
   type Stroke,
   type Values,
 } from "@/game/repairs";
-import { RepairArt } from "./RepairArt";
+import { DrainScene, RepairArt } from "./RepairArt";
 import { FieldView } from "./FieldView";
 import { ScrollRail } from "./Field";
 import { PartIcon } from "./PartIcon";
@@ -82,10 +88,10 @@ export function Workbench({
 }) {
   const path = useRef<Stroke>([]);
   const lastScoop = useRef(0);
-  const contact = useRef(0);
   const [signal, measure] = useState(0);
   const [missedSignal, markMiss] = useState<number | null>(null);
-  const [preview, show] = useState<{ v: Values; p: Point } | null>(null);
+  const [preview, show] = useState<{ v: Values; p: Point; cleared?: boolean } | null>(null);
+  const [lastScrew, setLastScrew] = useState<Values | null>(null);
   const [feedback, tell] = useState("");
   const [fracture, setFracture] = useState(false);
   const first = learning(s);
@@ -93,7 +99,8 @@ export function Workbench({
   const op = operation(s),
     kind = repairKind(s),
     i = s.work.step;
-  const values = preview?.v ?? s.work.values;
+  const values = lastScrew ?? preview?.v ?? s.work.values;
+  const wire = stripBand(s);
   const rotor = isRotor(s) && kind === 1;
   const pattern = op.type === "pattern" ? targetPattern(s) : null;
   const range =
@@ -103,7 +110,16 @@ export function Workbench({
     lock = interlock(s, op);
   const ready = !lock && !short;
   const [shot, setShot] = useState<ReturnType<typeof trace> | null>(null);
-  const movingHead = kind === 2 && op.type === "drag";
+  const movingHead = replacingHead(s) && op.type === "drag";
+  const draining = kind === 14 && !i && !values.drainSeen && !values.p0;
+  const endDrain = useEffectEvent(() => {
+    update({ ...s, work: { ...s.work, values: { ...s.work.values, drainSeen: 1 } } });
+  });
+  useEffect(() => {
+    if (!draining) return;
+    const id = window.setTimeout(endDrain, 4000);
+    return () => window.clearTimeout(id);
+  }, [draining]);
   const timed =
     (rotor && ready && !shot) ||
     (op.type === "stem" && !!values.raised) ||
@@ -120,13 +136,13 @@ export function Workbench({
         rotorStart.current ??= t;
         animate(rotor ? t - rotorStart.current : t);
         last = t;
-        if (op.type === "stem" && stemY(values, t) >= 238) return;
+        if (op.type === "stem" && stemY(s.work.values, t) >= 238) return;
       }
       id = requestAnimationFrame(run);
     };
     id = requestAnimationFrame(run);
     return () => cancelAnimationFrame(id);
-  }, [timed, op.type, values, rotor, pauseMs]);
+  }, [timed, op.type, s.work.values, rotor, pauseMs]);
   const [startTime, startHold] = useState(0);
   const liftElapsed = Math.max(0, frame - startTime);
   const v: Values = {
@@ -140,7 +156,7 @@ export function Workbench({
     sweep: sweepAngle(frame, s.difficulty),
     sweepMs: frame,
     stem: stemY(values, frame || values.raised || 0),
-    depth: preview ? stripDepth(frame - startTime) : 0,
+    depth: preview ? stripDepth(liftElapsed) : missedSignal ?? 0,
   };
   const blast = s.main && !!s.work.values.blast;
   const dirty = !!s.work.values.dirty;
@@ -161,17 +177,18 @@ export function Workbench({
       "Certified retest",
     ].includes(op.label);
   const holding = !!preview && measuring;
-  const steady = holding && stableSignal(signal);
+  const signalBand = meterBand(s);
+  const steady = holding && stableSignal(signal, signalBand);
   useEffect(() => {
     if (!holding) return;
     let id: number;
     const tick = (now: number) => {
-      measure(signalLevel(Math.max(0, now - pauseMs - startTime)));
+      measure(meterLevel(Math.max(0, now - pauseMs - startTime), signalBand.rise));
       id = requestAnimationFrame(tick);
     };
     id = requestAnimationFrame(tick);
     return () => cancelAnimationFrame(id);
-  }, [holding, startTime, pauseMs]);
+  }, [holding, startTime, pauseMs, signalBand.rise]);
 
   const target = testZone(s);
   const needWater = op.gate === "live" && !stationOpen(s, target);
@@ -204,7 +221,7 @@ export function Workbench({
     (s.bleeds.length
       ? "Bleed open · Z" + s.bleeds.join(", Z")
       : s.zone
-        ? "Zone " + s.zone + " running"
+        ? "Zone " + s.zone + (s.main ? " running" : " · no flow")
         : s.enabled
           ? "Timer idle"
           : "Timer off");
@@ -213,10 +230,9 @@ export function Workbench({
       ? (
           {
             psi: kind === 24 ? "Tubing rating 25 PSI" : "Spray rating 30 PSI",
-            close: "Surge limit 45 PSI · 6 sec maximum",
             split: "120 emitters × 2 GPH · Max imbalance 20 GPH",
             output: "Spare terminal 4",
-            diffuser: "Near turf and far flag",
+            radius: "↶ Longer throw · ↷ Shorter throw",
           } as Record<string, string>
         )[op.key]
       : null;
@@ -248,12 +264,17 @@ export function Workbench({
     path.current.push(p);
     const travel = movingHead ? headTravel(path.current[0], p, i === 2) : 0;
     show({
+      cleared: op.type === "clear" && trace(s, path.current).complete,
       v: movingHead
         ? { ...s.work.values, travel: Math.max(0, travel) }
-        : measuring || timed
+        : measuring || op.type === "strip" || op.type === "stem" || op.type === "bolts" || op.type === "clear"
           ? s.work.values
           : trace(s, path.current).v,
-      p: kind === 10 && op.type === "drag"
+      p: op.type === "clear"
+        ? dist(path.current[0], grit) <= 36 ? gritPosition(path.current[0], p) : grit
+        : op.type === "stem" && !values.raised
+        ? [300, liftedStem(path.current)]
+        : op.type === "drag" && (op.item === "Pressure regulator" || op.item === "Valve box")
         ? regulatorAnchor(op, path.current[0], p) ?? op.from
         : kind === 29 && op.type === "drag" && dist(path.current[0], op.from) > 44
           ? op.from
@@ -294,6 +315,16 @@ export function Workbench({
     const timer = window.setTimeout(saveArc, 650);
     return () => window.clearTimeout(timer);
   }, [shot]);
+  // Hold the bonnet in view while the fourth screw finishes its travel.
+  const finishCover = useEffectEvent(() => {
+    if (lastScrew && ready && op.type === "bolts") finish(lastScrew, true);
+    setLastScrew(null);
+  });
+  useEffect(() => {
+    if (!lastScrew) return;
+    const timer = window.setTimeout(finishCover, 500);
+    return () => window.clearTimeout(timer);
+  }, [lastScrew]);
   function release(e: PointerEvent<SVGSVGElement>) {
     if (!path.current.length || !e.currentTarget.hasPointerCapture(e.pointerId))
       return;
@@ -307,9 +338,10 @@ export function Workbench({
     // Score the same frame that positioned the marker, even on slow devices.
     const result = measuring
       ? meterReading(s, path.current, signal)
-      : trace(s, path.current, e.timeStamp - pauseMs - contact.current, e.timeStamp - pauseMs);
+      : releaseRepair(s, path.current, startTime, frame, e.timeStamp - pauseMs);
     path.current = [];
     show(null);
+    if (op.type === "strip") markMiss(result?.complete ? null : v.depth);
     if (!result) {
       markMiss(signal);
       tell(signal < signalBand.low
@@ -318,10 +350,14 @@ export function Workbench({
       tone(false);
       return;
     }
+    if (op.type === "bolts" && result.complete) {
+      setLastScrew(result.v);
+      return;
+    }
     finish(
       result.v,
       result.complete,
-      hint || comparing || measuring || kind <= 10 ? result.msg : "",
+      hint || comparing || measuring || kind <= 12 || kind === 14 ? result.msg : "",
     );
   }
   const gestures = {
@@ -394,7 +430,7 @@ export function Workbench({
     )
       return op.hint;
     if (pattern)
-      return "Drag the pearl on the rim to change the arc. Rotate the center screw handle to reach the next sprinkler. Check coverage when the spray fits the lawn.";
+      return "Drag the blue dot to set the arc. Turn the center screw until the white spray edge reaches the dotted target. Both readings turn green when they match.";
     if (op.type === "probe") {
       if (measuring && op.nodes.length === 1)
         return op.hint + " Hold anywhere on the picture and release in green.";
@@ -426,8 +462,10 @@ export function Workbench({
       return i === 1
         ? op.hint
         : "Grab the new body on the left. Drag it right over the hole, then release when seated.";
-    if (op.type === "turn" && kind === 2)
-      return "Drag the wrench counterclockwise around the sprinkler to unscrew the body.";
+    if (op.type === "turn" && replacingHead(s))
+      return op.hint;
+    if (kind === 12 || ((kind === 10 || kind === 11) && op.type !== "tune"))
+      return op.hint;
     if (op.type === "turn")
       return (
         op.hint +
@@ -474,7 +512,7 @@ export function Workbench({
       <figure className="wood">
         <div className="benchTop">
           <b>
-            {isRotor(s)
+            {isRotor(s) && kind !== 14
               ? kind === 1
                 ? "Rotor coverage"
                 : "Broken rotor"
@@ -484,7 +522,7 @@ export function Workbench({
             {clock(s.minute)} · Z{testZone(s)} · ${s.cash}
           </span>
         </div>
-        {op.type === "tune" && <FieldView s={s} v={v} />}
+        {op.type === "tune" && ![10,11,12].includes(kind) && <FieldView s={s} v={v} />}
         <svg
           className={hint ? "benchBoard guided" : "benchBoard"}
           viewBox="0 0 600 392"
@@ -494,7 +532,7 @@ export function Workbench({
           strokeWidth={4}
           strokeLinejoin="round"
           onPointerDown={(e) => {
-            if (!e.isPrimary) return;
+            if (!e.isPrimary || lastScrew || draining) return;
             if (!ready) {
               tell(condition || "Equipment missing from truck.");
               return;
@@ -503,8 +541,7 @@ export function Workbench({
               stopRotor();
               return;
             }
-            contact.current = e.timeStamp - pauseMs;
-            startHold(contact.current);
+            startHold(e.timeStamp - pauseMs);
             cue(
               op.type === "dig"
                 ? "dig"
@@ -522,7 +559,7 @@ export function Workbench({
                         ? "click"
                         : "ratchet",
             );
-            if (measuring) {
+            if (measuring || op.type === "strip") {
               markMiss(null);
               measure(0);
             }
@@ -549,7 +586,7 @@ export function Workbench({
             show(null);
           }}
         >
-          {cadence ? (
+          {draining ? <DrainScene s={s} /> : cadence ? (
             <PipeArt root={kind === 31} progress={0} />
           ) : (
             <RepairArt s={s} v={v} p={preview?.p ?? null} hint={hint} />
@@ -573,7 +610,7 @@ export function Workbench({
               </div>
             </div>
           )}
-          {status}
+          {draining ? "Zone off · Water drains from the lowest head" : status}
         </figcaption>
       </figure>
       <article className="paper">
@@ -587,7 +624,7 @@ export function Workbench({
             ×
           </button>
         </header>
-        {hint && (
+        {hint && !draining && (
           <p className="repairHint" aria-live="polite">
             <b>
               {first ? "Walkthrough" : "Hint"} · {i + 1}/{repairs[kind].length}
@@ -621,7 +658,7 @@ export function Workbench({
         {kind === 3 && i > 0 && <p>Meter · OL — open circuit</p>}
         <div role="status" className="fieldNote">
           {kind === 10 && i > 0 && <div><b>71 PSI recorded · Rated 30 PSI</b></div>}
-          {short ? (
+          {draining ? "Watch the last sprinkler after shutoff." : short ? (
             <>
               <PartIcon name={goods[needed].icon} /> {goods[needed].name} ×
               {requirements(current(s))[needed]} needed · Garage ×
@@ -630,6 +667,8 @@ export function Workbench({
           ) : (
             (dirty || blast ? condition : "") ||
             feedback ||
+            (op.type === "cuts" && s.main && [10, 11].includes(kind) && "Main line under pressure! Close the main before cutting.") ||
+            (kind === 14 && i === 2 && "Slide the new head with a built-in check valve into the opening.") ||
             (movingHead
               ? !preview
                 ? i === 1
@@ -654,7 +693,9 @@ export function Workbench({
                 : op.type === "mesh"
                   ? cleanliness(v) + "% clean · 95% required"
                   : op.type === "strip"
-                    ? op.label + " · Hold and release in green"
+                    ? op.label + (v.depth >= wire.low && v.depth <= wire.high
+                      ? " · Release now!"
+                      : " · Hold and release in green")
                     : op.type === "stem"
                       ? op.label + " · Lift and fit"
                       : null) ||
@@ -663,7 +704,9 @@ export function Workbench({
                 ((v["p" + i] || 0).toString(2).split("1").length - 1) +
                 " / 4"
               : op.type === "clear"
-                ? "Keep the grit clear of the center and screw holes."
+                ? preview?.cleared
+                  ? "Clear of the rim · Release now"
+                  : "Drag the grit to the right, over the green rim."
                 : null) ||
             condition ||
             spec ||

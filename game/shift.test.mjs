@@ -81,8 +81,12 @@ const {
   taskFor,
   setDifficulty,
   repairKind,
+  pipeKnock,
   certificate,
   reputationStars,
+  ratingLabel,
+  reviewsToCommercial,
+  crewMood,
   capacity,
 } = await import("./calls.ts");
 const {
@@ -97,6 +101,7 @@ const {
   activeUnit,
   owned,
   availableCandidates,
+  renting,
   managerId,
   round,
 } = await import("./crew.ts");
@@ -123,6 +128,7 @@ test("warehouse leases charge up front and on the 30th anniversary, with the own
     [1, 4],
     [2, 13],
     [3, 39],
+    [4, 99],
   ]) {
     let s = lease(capital, tier);
     for (const c of availableCandidates(s)) {
@@ -137,6 +143,82 @@ test("warehouse leases charge up front and on the 30th anniversary, with the own
       assert.equal(buyUnit(s, 1), s);
     }
   }
+});
+test("Northstar has five wings, counts the owner and keeps the manager through a move", () => {
+  const old = buyUnit(lease(capital, 3), 2);
+  const managedShop = advanceDays(hire(old, managerId, 2), 7);
+  const short = { ...managedShop, cash: 99999 };
+  assert.equal(lease(short, 4), short);
+  const depot = lease(managedShop, 4);
+  assert.equal(depot.cash, managedShop.cash - 100000);
+  assert.equal(renting(depot).wings, 5);
+  assert.equal(renting(depot).bays, 100);
+  assert.ok(managed(depot));
+  assert.ok(managed(lease(depot, 3)));
+  assert.equal(lease(depot, 2), depot);
+  const renewal = advanceDays(depot, 30);
+  assert.equal(renewal.shop.rent, 100000);
+  assert.equal(renewal.cash, depot.cash - 100000);
+  assert.equal(renewal.shop.rentDay, depot.day + 60);
+});
+test("a full depot restores every driver and settles the entire dispatch once", () => {
+  let s = lease({ ...capital, inventory: goods.map(() => 1) }, 4);
+  assert.equal(availableCandidates(s).length, 100);
+  assert.equal(new Set(candidates.map(c => c.name)).size, 100);
+  for (const c of candidates) {
+    assert.ok(Number.isInteger(c.portrait) && c.portrait >= 0 && c.portrait < 40);
+    if (c.id === 0) continue;
+    s = buyUnit(s, 2);
+    s = hire(s, c.id, spare(s)[0]);
+  }
+  s = restore(JSON.parse(JSON.stringify(advanceDays(s, 7))));
+  assert.equal(owned(s).length, 100);
+  assert.equal(activeUnit(s), 0);
+  assert.equal(buyUnit(s, 1), s);
+  assert.equal(spare(s).length, 0);
+  assert.equal(s.shop.people.length, 99);
+  assert.equal(readyWorkers(s).length, 98);
+  assert.equal(lease(s, 3), s);
+  assert.equal(offers(s).length, 200);
+  const report = dispatch(s, distribute(s));
+  assert.equal(report.mode, "garage");
+  assert.equal(report.shop.runs.length, 200);
+  assert.ok(report.shop.runs.every(r => r.settled && r.id !== managerId));
+  assert.ok(report.shop.runs.some(r => r.id === 99));
+  assert.equal(report.completedJobs, report.shop.runs.filter(r => !r.missed).length);
+  assert.deepEqual(finish(restore(report)).reviews, report.reviews);
+});
+test("crew customers distinguish on-time rework from missed appointments", () => {
+  assert.equal(crewMood(false, false, -1), 0);
+  assert.equal(crewMood(false, false, 0), 0);
+  assert.equal(crewMood(false, true, 0), 1);
+  assert.equal(crewMood(false, false, 240), 1);
+  assert.equal(crewMood(false, false, 241), 2);
+  assert.equal(crewMood(false, true, 110), 2);
+  assert.equal(crewMood(true, false, -15), 2);
+  assert.equal(ratingLabel(79.99), "3.9");
+  assert.equal(ratingLabel(80), "4.0");
+  assert.equal(ratingLabel(59.99), "2.9");
+});
+test("a mixed crew can recover from 3.9 and unlock contracts without replacing earlier reviews", () => {
+  const history = [...Array(45).fill(5), ...Array(55).fill(3)];
+  let s = lease({ ...capital, completedJobs: 160, reviews: history, rep: 78,
+    inventory: goods.map(() => 1) }, 3);
+  for (let id = 0; id < 14; id++) {
+    s = buyUnit(s, 2);
+    s = hire(s, id, spare(s)[0]);
+  }
+  s = advanceDays(s, 7);
+  assert.equal(reviewsToCommercial(s), 10);
+  assert.ok(offers(s).every(o => o.job < 34));
+  for (let day = 0; day < 15 && s.rep < 80; day++) {
+    const paid = dispatch(s, distribute(s));
+    s = tomorrow(restore(paid));
+  }
+  assert.deepEqual(s.reviews.slice(0, history.length), history);
+  assert.equal(reviewsToCommercial(s), 0);
+  assert.ok(s.rep >= 80);
+  assert.ok(offers(s).some(o => o.job >= 34));
 });
 test("identical vehicles have independent drivers, maintenance, resale, and saved ownership", () => {
   let s = buyUnit(lease(capital, 1), 2);
@@ -272,6 +354,8 @@ test("Summit manager takes over absences and pay requests and earns eight hours 
 });
 const {
   repairs,
+  practiceRepair,
+  releaseRepair,
   learning,
   trace,
   pullBeat: beatForLevel,
@@ -287,6 +371,9 @@ const {
   toggleBleed,
   syncWater,
   signalLevel,
+  meterLevel,
+  meterBand,
+  tuneCenter,
   meterReading,
   sprayPressure,
   mesh,
@@ -1009,7 +1096,7 @@ function solve(start) {
     const result = trace(
       s,
       path,
-      operation(s).item === "Broken sprinkler" ? 4000 : 1100,
+      operation(s).item === "Existing sprinkler" ? 4000 : 1100,
     );
     s = commit(s, result.v, result.complete);
   };
@@ -1049,7 +1136,7 @@ function solve(start) {
         },
       });
     } else if (op.type === "strip") {
-      const a = trace(s, [[240, 110]], 800);
+      const a = trace(s, [[240, 110]], step ? 530 : 680);
       s = commit(s, a.v, a.complete);
     } else if (op.type === "stem") {
       s = { ...s, located: true };
@@ -1117,7 +1204,7 @@ function solve(start) {
       ]);
     else if (op.type === "tune")
       play(
-        arcPath([300, 260], ((op.goal - op.start) * 300) / (op.max - op.min)),
+        arcPath(tuneCenter(op.key), ((op.goal - op.start) * 300) / (op.max - op.min)),
       );
     else if (op.type === "locate") play([[20, 100], locator(s)]);
     else if (op.type === "pattern") {
@@ -1488,17 +1575,18 @@ const bench = (id, step = 0, values = {}) => ({
 test("misting head accepts both green passes and advances from the visible reading", () => {
   const s = { ...bench(10), zone: 1, main: true };
   const drift = [[201, 157], [406, 294]];
-  for (const ms of [540, 692, 846, 954, 1100, 1260, 2340]) {
-    const displayed = signalLevel(ms);
+  const level = ms => meterLevel(ms, meterBand(s).rise);
+  for (const ms of [1728, 1800, 1920, 2880, 3000, 3072, 6600]) {
+    const displayed = level(ms);
     assert.equal(sprayPressure(s, displayed), 71);
     const reading = meterReading(s, drift, displayed);
     assert.ok(reading.complete);
     const next = commit(s, reading.v, reading.complete);
     assert.equal(next.work.values["p0.0"], 1);
-    assert.equal(operation(next).label, "Pressure regulator");
+    assert.equal(operation(next).type, "dig");
   }
-  for (const ms of [0, 539, 847, 900, 953, 1261, 1800])
-    assert.equal(meterReading(s, drift, signalLevel(ms)), null);
+  for (const ms of [0, 540, 900, 1727, 1921, 2400, 2879, 3073])
+    assert.equal(meterReading(s, drift, level(ms)), null);
   assert.equal(meterReading(s, [], 75), null);
   for (const off of [{ ...s, main: false }, { ...s, zone: 0 }]) {
     assert.equal(sprayPressure(off, 75), 0);
@@ -1506,8 +1594,57 @@ test("misting head accepts both green passes and advances from the visible readi
   }
   assert.equal(sprayPressure({ ...s, zone: 0, bleeds: [1] }, 75), 71);
 });
+test("both regulator jobs require excavation, two cuts and a box, independent of the timer", () => {
+  for (const kind of [10, 11]) {
+    const start = kind === 10 ? 1 : 0;
+    const sequence = repairs[kind].slice(start);
+    assert.deepEqual(sequence.map(op => op.type), ["dig","cuts","drag","drag","tune"]);
+    assert.equal(sequence[2].item, "Valve box");
+    for (const [i, op] of sequence.entries()) {
+      assert.equal(interlock({...bench(kind,start+i), zone:1, bleeds:[2]}, op), "");
+    }
+    const wet = {...bench(kind, start+1), main:true, zone:1};
+    const cut = trace(wet, [[210,132],[210,270]]);
+    const hit = commit(wet, cut.v, cut.complete);
+    assert.equal(hit.work.values.blast, 1);
+    assert.ok(interlock(hit, operation(hit)));
+    const isolated = {...hit, main:false};
+    const second = trace(isolated, [[390,132],[390,270]]);
+    assert.equal(operation(commit(isolated, second.v, second.complete)).item, "Valve box");
+  }
+});
+test("in-progress saves retain installed parts across the regulator and drainage changes", () => {
+  for (const [kind, old, step] of [[10,1,1],[10,2,5],[11,1,0],[11,2,4],[14,2,2],[14,4,3]]) {
+    const before = {...bench(kind, old), stage:2, repairVersion:3};
+    const loaded = restore(before);
+    assert.equal(loaded.work.step,step);
+    assert.equal(loaded.cash,before.cash);
+    assert.deepEqual(loaded.inventory,before.inventory);
+    assert.equal(restore(loaded).work.step,step);
+  }
+});
+test("knocks follow changes in flow from timer or bleed until repaired", () => {
+  const off = {...bench(11), main:true, mode:"work", stage:0};
+  const flow = {...off, zone:1};
+  for (const running of [flow, {...off, bleeds:[2]}]) {
+    assert.ok(pipeKnock(off,running));
+    assert.ok(pipeKnock(running,off));
+    assert.ok(!pipeKnock(running,running));
+    assert.ok(!pipeKnock({...off,main:false},{...running,main:false}));
+    assert.ok(!pipeKnock({...running, stage:3},{...off,stage:3}));
+  }
+  assert.ok(!pipeKnock(flow, {...flow,bleeds:[1]}));
+  assert.ok(pipeKnock(flow, {...flow,zone:2}));
+});
+test("backing the radius screw out extends the throw and low drainage uses body replacement", () => {
+  const s = {...bench(12), zone:1, main:true};
+  const center = tuneCenter("radius");
+  assert.ok(!trace(s,arcPath(center, 180)).complete);
+  assert.ok(trace(s,arcPath(center,-187.5)).complete);
+  assert.deepEqual(repairs[14].map(op=>op.type), ["turn","drag","drag","lift"]);
+});
 test("a regulator grabbed by its gauge tracks the sockets through installation", () => {
-  const s = bench(10, 1);
+  const s = bench(10, 4);
   assert.equal(trace(s, [[128, 143], [300, 215]]).complete, false);
   const fit = trace(s, [[128, 143], [300, 79]]);
   assert.ok(fit.complete);
@@ -1520,16 +1657,18 @@ test("a regulator grabbed by its gauge tracks the sockets through installation",
 });
 test("separate pressure gauges keep the point pressed when a finger drifts", () => {
   const s = { ...bench(9), main: true, zone: 1 };
-  const first = meterReading(s, [[100, 112], [500, 112]], 72);
+  const first = meterReading(s, [[155, 64], [451, 64]], 72);
   assert.equal(first.v["p0.0"], 1);
   assert.equal(first.v["p0.1"], undefined);
   assert.equal(first.complete, false);
   const next = commit(s, first.v, false);
-  assert.ok(meterReading(next, [[500, 112], [290, 300]], 80).complete);
+  assert.ok(meterReading(next, [[451, 64], [290, 300]], 80).complete);
   assert.equal(meterReading(next, [[290, 300]], 80).complete, false);
 });
-test("rotor wrench, full lift, insertion and final grade follow the body", () => {
+test("rotor unscrews by hand, then lifts, seats and grades without a wrench", () => {
   let s = { ...bench(2), coverageRound: 1 };
+  assert.equal(requirements(2)[0], 0);
+  assert.equal(operation(s).label, "Unscrew by hand");
   const turn = trace(s, arcPath([300, 182], -250, 175));
   assert.ok(turn.complete);
   s = commit(s, turn.v, true);
@@ -1753,7 +1892,7 @@ test("wire timing and retracted stem recovery", () => {
   const s = bench(6);
   assert.ok(!trace(s, [[0, 0]], 200).complete);
   assert.equal(trace(s, [[0, 0]], 1200).v.nicks, 1);
-  assert.ok(trace(s, [[0, 0]], 800).complete);
+  assert.ok(trace(s, [[0, 0]], 680).complete);
   const head = bench(8, 0, { raised: 1 });
   for (let i = 0; i < 5; i++)
     head.work.values = trace(head, [[300, 238]], 0, 4000 + i * 180).v;
@@ -2481,4 +2620,84 @@ test("the clock drives the window, shadows, sunset and weather together", async 
   assert.equal(night.windowLight, 0);
   assert.equal(sunlight(3, 300).direct, 0);
   assert.ok(sunlight(45, 300).sunset > sunlight(105, 300).sunset);
+});
+
+test("all field book links enter the requested repair with supplies", () => {
+  const ids = repairs.flatMap((ops, i) => ops?.length ? [String(i + 1).padStart(2, "0")] : []);
+  assert.equal(ids.length, 33);
+  for (const code of [...ids, "02-rotor", "03-rotor", "40"]) {
+    for (const difficulty of Object.keys(levels)) {
+      const s = practiceRepair(code, difficulty);
+      assert.equal(s.mode, "work", code);
+      assert.equal(repairKind(s), parseInt(code) - 1, code + difficulty);
+      assert.equal(s.difficulty, difficulty);
+      assert.ok(s.greeted && s.located);
+      if (code === "40") {
+        assert.ok(blowout(s, "connect").work.values.connected);
+        continue;
+      }
+      assert.equal(interlock(s, operation(s)), "", code);
+      if (["02", "03"].includes(code.slice(0, 2)))
+        assert.equal(isRotor(s), code.endsWith("-rotor"), code);
+      assert.equal(solve(s).stage, 3, code + difficulty);
+    }
+  }
+  for (const code of ["00", "08", "35", "41", "12-rotor", "2", "crew"])
+    assert.equal(practiceRepair(code), null);
+});
+test("late pointer delivery scores the visible wire depth, lift and falling stem", () => {
+  const wire = bench(6), hold = ms => releaseRepair(wire, [[220, 110]], 1000, 1000 + ms, 2100);
+  for (const ms of [620, 680, 740]) assert.ok(hold(ms).complete);
+  assert.equal(hold(619).complete, false);
+  assert.equal(hold(741).v.nicks, 1);
+  const head = bench(2, 1), pull = [[300, 182], [300, 25]];
+  assert.ok(releaseRepair(head, pull, 1000, 4599, 5100).v.dirty);
+  assert.ok(!releaseRepair(head, pull, 1000, 4600, 5100).v.dirty);
+  const stem = bench(8, 0, { raised: 1000 }), fit = [[485, 118], [300, 226]];
+  assert.ok(releaseRepair(stem, fit, 2800, 3500, 4100).complete);
+  assert.ok(!releaseRepair(stem, fit, 2800, 3900, 4100).complete);
+});
+test("grit clears across the rim with an off-center grab and a sampled stroke", () => {
+  const valve = bench(4, 1);
+  for (const [dx, dy] of [[0, 0], [-19, 9], [8, -13]]) {
+    const path = Array.from({ length: 16 }, (_, n) => [grit[0] + dx + n * 4, grit[1] + dy]);
+    assert.ok(trace(valve, path).complete);
+  }
+  assert.ok(!trace(valve, [grit, [312, 234], [195, 235]]).complete);
+  assert.ok(!trace(valve, [grit, [365, 233]]).complete);
+  let close = bench(4, 2);
+  for (const i of [0, 2, 1, 3]) {
+    const [x, y] = bolts[i];
+    const r = trace(close, [[x, y - 24]]);
+    close = commit(close, r.v, r.complete);
+  }
+  assert.equal(close.stage, 3);
+});
+test("each wire has its own narrower release window on harder modes", () => {
+  for (const [difficulty, half] of [["PVC", 60], ["Galvanized", 50], ["Brass", 40]]) {
+    for (const [step, middle] of [[0, 680], [1, 530]]) {
+      const s = { ...bench(6, step), difficulty };
+      for (const delta of [-half - 1, -half, 0, half, half + 1]) {
+        const r = trace(s, [[220, 110]], middle + delta);
+        assert.equal(r.complete, Math.abs(delta) <= half);
+      }
+    }
+  }
+});
+test("a diagonal stem lift stays up even if the pointer slips back on release", () => {
+  const s = bench(8);
+  for (const x of [25, 300, 574]) {
+    const lift = trace(s, [[294, 241], [x, 172], [x, 219]], 600, 1234);
+    assert.equal(lift.v.raised, 1234);
+  }
+  assert.ok(!trace(s, [[300, 238], [450, 238]]).v.raised);
+});
+test("an isolated filter can be removed, cleaned and refitted with the timer still running", () => {
+  for (const step of [1, 2, 3]) {
+    const s = { ...bench(9, step), main: false, enabled: true, zone: 1 };
+    assert.equal(interlock(s, operation(s)), "");
+    assert.equal(interlock({ ...s, zone: 0, bleeds: [1] }, operation(s)), "");
+    assert.ok(interlock({ ...s, main: true }, operation(s)));
+    assert.equal(commit(s, {}, true).work.step, step + 1);
+  }
 });

@@ -15,6 +15,7 @@ function field(
   tool: number,
   part: number,
   isolate: boolean,
+  serviceFee = tool >= 0 ? 60 : 0,
 ) {
   return {
     title,
@@ -30,7 +31,7 @@ function field(
         : [3, 5, 9, 11, 12].includes(tile)
           ? 9
           : 3,
-    pay: 110 + (tool >= 0 ? 60 : 0) + (part >= 0 ? 55 : 0) + (isolate ? 65 : 0),
+    pay: 110 + serviceFee + (part >= 0 ? 55 : 0) + (isolate ? 65 : 0),
   };
 }
 export const cases = [
@@ -69,15 +70,16 @@ export const cases = [
   ),
   field(
     "Banging pipes",
-    "The house shakes with a bang each time the water stops.",
+    "I hear a few loud knocks every time the sprinklers start or stop.",
     10,
-    3,
+    -1,
     10,
     true,
+    60,
   ),
   field(
     "Dry rings",
-    "There are little brown circles right around the sprinklers.",
+    "The sprinkler wets the grass right beside it, but leaves a brown ring farther out.",
     11,
     -1,
     -1,
@@ -95,9 +97,10 @@ export const cases = [
     "Low head drips after shutoff",
     "The lowest sprinkler dribbles for a minute after the others stop.",
     3,
-    0,
+    -1,
     11,
     false,
+    60,
   ),
   field(
     "Constant seepage",

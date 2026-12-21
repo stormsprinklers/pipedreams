@@ -10,6 +10,7 @@ import { goods, requirements, repairCount } from "@/game/calls";
 import { cue } from "./AudioScene";
 import {
   activeUnit,
+  allowsManager,
   assign,
   availableCandidates,
   candidates,
@@ -58,6 +59,30 @@ type Props = { s: Save; update: (s: Save) => void };
 const money = (amount: number) => dollars(Math.round(amount * 100));
 const unitName = (s: Save, u: number) =>
   u < 0 ? "No vehicle" : "#" + (u + 1) + " " + vehicles[model(s, u)].name;
+
+// Keep the full assignment array in ShiftBoard, but mount only one page
+// of selects, portraits or truck canvases at a time.
+function usePage<T>(all: T[], label: string) {
+  const size = 12;
+  const [index, setIndex] = useState(0);
+  const count = Math.ceil(all.length / size);
+  const page = Math.max(0, Math.min(index, count - 1));
+  const start = page * size;
+  const controls = count > 1 && (
+    <div className="crewPages">
+      <button disabled={!page} aria-label={"Previous " + label} onClick={() => setIndex(page - 1)}>‹</button>
+      <select aria-label={label + " page"} value={page} onChange={e => setIndex(+e.target.value)}>
+        {Array.from({length: count}, (_, n) => (
+          <option key={n} value={n}>
+            {n * size + 1}–{Math.min((n+1) * size, all.length)} of {all.length}
+          </option>
+        ))}
+      </select>
+      <button disabled={page === count - 1} aria-label={"Next " + label} onClick={() => setIndex(page + 1)}>›</button>
+    </div>
+  );
+  return { items: all.slice(start, start + size), start, controls, reset: () => setIndex(0) };
+}
 const bands = [
   [
     [0, 210, 398, 605, 798, 1024],
@@ -79,9 +104,10 @@ const bands = [
 // Each greeting swaps two complete drawings with the soles aligned.
 // Subtle variations in gutters make fixed 20% crops bleed at the elbows.
 function Person({ id }: { id: number }) {
-  const sheet = Math.floor(id / 10),
-    row = Number(id % 10 >= 5),
-    col = id % 5;
+  const portrait = candidates[id].portrait,
+    sheet = Math.floor(portrait / 10),
+    row = Number(portrait % 10 >= 5),
+    col = portrait % 5;
   const edges = bands[sheet][row],
     left = edges[col],
     width = edges[col + 1] - left;
@@ -94,14 +120,15 @@ function Person({ id }: { id: number }) {
         y: (row * 2 + pose) * 384,
         w: width,
         h: 384,
-        pose: staffPose(id, left, !!pose),
+        pose: staffPose(portrait, left, !!pose),
       })),
-    [left, row, width, id],
+    [left, row, width, portrait],
   );
   useActor(ref, "crew" + sheet, id, drawings);
   return (
     <canvas
       className="staffSprite"
+      style={portrait !== id ? { transform: "scaleX(-1)" } : undefined}
       ref={ref}
       width={224}
       height={384}
@@ -129,9 +156,18 @@ export function Depot({
   const destination = useRef<number | null>(null);
   const jump = useRef<number | null>(null);
   const site = renting(s);
+  // Keep the floor, its lighting layer and the thumbnail strip bounded.
+  // The global bay number follows the vehicle across wing changes.
+  const count = site.bays / site.wings;
+  const [section, setSection] = useState(0);
+  const wing = Math.min(section, site.wings - 1);
+  const offset = wing * count;
   const leaveFloor = () => {
     zoomOut(false);
     explore(false);
+    setSection(0);
+    locate(0);
+    jump.current = 0;
   };
   useEffect(() => {
     const row = strip.current!;
@@ -142,7 +178,7 @@ export function Depot({
     const size = new ResizeObserver(reveal);
     size.observe(row);
     return () => size.disconnect();
-  }, [here, overview, tour]);
+  }, [here, overview, tour, wing]);
   useEffect(() => {
     const row = strip.current!;
     function wheel(e: WheelEvent) {
@@ -161,25 +197,26 @@ export function Depot({
     return () => row.removeEventListener("wheel", wheel);
   }, [overview]);
 
-  const count = site.bays;
   const units = owned(s).sort(
     (a, b) => Number(b === activeUnit(s)) - Number(a === activeUnit(s)),
   );
-  const bays = Array.from({ length: count }, (_, i) => ({
+  const drivers = new Map(s.shop.people.map(w => [w.unit, w]));
+  const floor = Array.from({ length: site.bays }, (_, i) => ({
     unit: units[i],
-    worker: units[i] === undefined ? undefined : driver(s, units[i]),
+    worker: drivers.get(units[i]),
   }));
   for (const w of s.shop.people) {
     if (w.unit >= 0) continue;
-    const free = bays.find((b, i) => i > 0 && !b.worker);
+    const free = floor.find((b, i) => i > 0 && !b.worker);
     if (free) free.worker = w;
   }
+  const bays = floor.slice(offset, offset + count);
   const describe = (i: number) => {
     const b = bays[i];
     if (!b) return "";
     return (
       "Bay " +
-      (i + 1) +
+      (offset + i + 1) +
       " · " +
       (b.unit === undefined ? "Empty" : unitName(s, b.unit)) +
       (b.worker
@@ -190,7 +227,7 @@ export function Depot({
             : b.worker.starts > s.day
               ? " (pending)"
               : "")
-        : i === 0
+        : offset + i === 0
           ? " · " + s.profile.name
           : "")
     );
@@ -230,7 +267,12 @@ export function Depot({
       const k = e.key.toLowerCase();
       if (k === "escape") {
         if (world.parentElement?.classList.contains("overview")) zoomOut(false);
-        else explore(false);
+        else {
+          explore(false);
+          setSection(0);
+          locate(0);
+          jump.current = 0;
+        }
         return;
       }
       if (world.parentElement?.classList.contains("overview")) return;
@@ -343,8 +385,20 @@ export function Depot({
     };
   }, [tour, count, s.profile]);
   const go = (i: number) => {
+    if (i < 0 || i >= count) {
+      switchWing(wing + (i < 0 ? -1 : 1), i < 0 ? count - 1 : 0);
+      return;
+    }
     destination.current = Math.min(count - 1, Math.max(0, i)) * bayWidth + 317;
   };
+  function switchWing(next: number, bay = 0) {
+    if (next < 0 || next >= site.wings) return;
+    setSection(next);
+    jump.current = bay;
+    locate(bay);
+    destination.current = null;
+    strip.current?.scrollTo(0, 0);
+  }
   function page(direction: number) {
     const row = strip.current!;
     row.scrollBy({
@@ -373,7 +427,7 @@ export function Depot({
             sunlight(s.day, Math.max(s.minute, s.town.minute)).shopLight +
             ")",
           aspectRatio: count + "/1",
-          backgroundPosition: "0 " + (s.shop.tier - 1) * 50 + "%",
+          backgroundPosition: "0 " + site.row * 50 + "%",
         }}
         onPointerDown={(e) => {
           if (!tour) return;
@@ -384,20 +438,20 @@ export function Depot({
           );
         }}
       >
-        {bays.map(
+        {!overview && bays.map(
           ({ worker, unit }, i) =>
             Math.abs(i - here) <= 4 && (
               <div
-                key={i}
+                key={offset + i}
                 className="fleetBay"
                 style={{
                   left: (i * 100) / count + "%",
                   width: 100 / count + "%",
                 }}
               >
-                {i === 0 && <Plaque profile={s.profile} />}
+                {i + offset === 0 && <Plaque profile={s.profile} />}
                 <span className="bayNumber">
-                  {String(i + 1).padStart(2, "0")}
+                  {String(offset + i + 1).padStart(2, "0")}
                 </span>
                 {unit !== undefined && (
                   <div className="bayTruck">{ride(model(s, unit))}</div>
@@ -420,8 +474,18 @@ export function Depot({
       {tour ? (
         <div className="tourControls">
           <b>{site.name}</b>
+          {site.wings > 1 && (
+            <select className="wingSelect" aria-label="Warehouse wing" value={wing}
+              onChange={e => { switchWing(+e.target.value); e.currentTarget.blur(); }}>
+              {Array.from({ length: site.wings }, (_, n) => (
+                <option key={n} value={n}>
+                  Wing {String.fromCharCode(65 + n)} · {n * count + 1}–{(n + 1) * count}
+                </option>
+              ))}
+            </select>
+          )}
           <button
-            disabled={overview || here === 0}
+            disabled={overview || here + offset === 0}
             aria-label="Previous bay"
             className="wood"
             onClick={() => go(here - 1)}
@@ -443,7 +507,7 @@ export function Depot({
             ))}
           </select>
           <button
-            disabled={overview || here >= count - 1}
+            disabled={overview || here + offset >= site.bays - 1}
             aria-label="Next bay"
             className="wood"
             onClick={() => go(here + 1)}
@@ -457,7 +521,7 @@ export function Depot({
               zoomOut(!overview);
             }}
           >
-            {overview ? "Floor" : "All bays"}
+            {overview ? "Floor" : site.wings > 1 ? "Wing map" : "All bays"}
           </button>
           <button className="wood" onClick={leaveFloor}>
             Office
@@ -488,13 +552,13 @@ export function Depot({
           {bays.map(({ unit, worker }, i) => {
             return (
               <button
-                key={i}
+                key={offset + i}
                 aria-label={"View " + describe(i)}
                 title={describe(i)}
                 aria-pressed={here === i}
                 onClick={() => focusBay(i)}
               >
-                <span>{String(i + 1).padStart(2, "0")}</span>
+                <span>{String(offset + i + 1).padStart(2, "0")}</span>
                 {unit === undefined ? (
                   <em>Empty</em>
                 ) : (
@@ -504,7 +568,7 @@ export function Depot({
                   <small>
                     {worker
                       ? candidates[worker.id].name
-                      : i === 0
+                      : offset + i === 0
                         ? s.profile.name
                         : "Spare"}
                   </small>
@@ -522,7 +586,7 @@ export function Depot({
         </button>
         {tour ? (
           <small>
-            {units.length} / {count} bays
+            {units.length} / {site.bays} bays
             <br />
             occupied
           </small>
@@ -555,7 +619,7 @@ export function Leases({ s, update }: Props) {
               className="propertyPhoto"
               style={
                 i
-                  ? { backgroundPosition: "0 " + (i - 1) * 50 + "%" }
+                  ? { backgroundPosition: (site.wings > 1 ? "100% " : "0 ") + site.row * 50 + "%" }
                   : {
                       backgroundImage: "url(/assets/tiles/garage.png)",
                       backgroundSize: "cover",
@@ -568,7 +632,8 @@ export function Leases({ s, update }: Props) {
                 {site.people} staff · {site.bays} vehicles
               </span>
               <small>
-                {i === 3
+                {site.wings > 1 && site.wings + " wings · "}
+                {allowsManager(i)
                   ? "Manager available"
                   : i === 0
                     ? "Owner only"
@@ -619,6 +684,7 @@ export function Fleet({ s, update }: Props) {
     [confirm, prompt] = useState(-1);
   const units = owned(s),
     full = units.length >= renting(s).bays;
+  const fleet = usePage(units, "vehicles");
   return (
     <div className="companyPane">
       <div className="officeTabs">
@@ -671,7 +737,8 @@ export function Fleet({ s, update }: Props) {
             Excess inventory goes to storage. Resale is 50% of the purchase
             price.
           </p>
-          {units.map((u) => {
+          {fleet.controls}
+          {fleet.items.map((u) => {
             const id = model(s, u),
               worker = driver(s, u),
               you = activeUnit(s) === u;
@@ -821,6 +888,9 @@ export function Staff({
         .sort((a, b) => attention(b) - attention(a))
         .map((w) => candidates[w.id]);
   const [filter, search] = useState("");
+  const staff = usePage(list.filter(c =>
+    c.name.toLowerCase().includes(filter.trim().toLowerCase())
+  ), "employees");
   const [help, showHelp] = useState(false);
   const blocked = !tier || full || lockedUntil > s.day;
   return (
@@ -829,6 +899,7 @@ export function Staff({
         <button
           onClick={() => {
             search("");
+            staff.reset();
             view(false);
           }}
           aria-pressed={!applicants}
@@ -838,6 +909,7 @@ export function Staff({
         <button
           onClick={() => {
             search("");
+            staff.reset();
             view(true);
           }}
           aria-pressed={applicants}
@@ -895,14 +967,11 @@ export function Staff({
           placeholder="Find by name"
           aria-label="Find by name"
           value={filter}
-          onChange={(e) => search(e.target.value)}
+          onChange={(e) => { search(e.target.value); staff.reset(); }}
         />
       )}
-      {list
-        .filter((c) =>
-          c.name.toLowerCase().includes(filter.trim().toLowerCase()),
-        )
-        .map((c) => {
+      {staff.controls}
+      {staff.items.map((c) => {
           const w = people.find((v) => v.id === c.id),
             manager = c.id === managerId;
           return (
@@ -997,6 +1066,7 @@ export function Staff({
                       update={(next) => {
                         update(next);
                         search("");
+                        staff.reset();
                         view(false);
                       }}
                     />
@@ -1017,14 +1087,15 @@ export function ShiftBoard({
   const list = offers(s),
     ready = readyWorkers(s);
   const [pick, choose] = useState(() => list.map(() => PASS));
+  const stops = usePage(list, "appointments");
   const counts = new Map<number, number>();
   for (const id of pick) counts.set(id, (counts.get(id) ?? 0) + 1);
   const total = list.length - (counts.get(PASS) ?? 0);
   return (
     <div className="companyPane">
       <p>
-        Assign up to four stops per technician. If they call out, you inherit
-        all their stops. Crew-only routes fast-forward to the evening report.
+        Assign up to four stops per technician. Auto-assign leaves tight stops
+        open for you. Sick calls go to you. Crew-only routes skip to evening.
       </p>
       {ready.length < roster(s).length && (
         <button onClick={() => go(7)}>Resolve pay or vehicle issues →</button>
@@ -1037,7 +1108,10 @@ export function ShiftBoard({
           Clear assignments
         </button>
       </div>
-      {list.map(({ job, time }, i) => (
+      {stops.controls}
+      {stops.items.map(({ job, time }, local) => {
+        const i = stops.start + local;
+        return (
         <div className="assignment" key={i}>
           <div>
             <small>
@@ -1089,7 +1163,8 @@ export function ShiftBoard({
             <small>Certification required</small>
           )}
         </div>
-      ))}
+        );
+      })}
       {dueNow(s) ? (
         <button onClick={() => go(6)}>Visit mechanic before leaving</button>
       ) : (
@@ -1115,6 +1190,7 @@ export function ShiftBoard({
 }
 export function CrewReport({ s }: { s: Save }) {
   const runs = s.shop.runs;
+  const report = usePage(runs, "crew results");
   if (!runs.length) return null;
   const paid = runs.filter((r) => r.settled);
   const pay = paid.reduce((a, r) => a + r.pay, 0),
@@ -1130,7 +1206,8 @@ export function CrewReport({ s }: { s: Save }) {
         {money(pay)} billed · {money(s.shop.wages)} payroll · {money(parts)}{" "}
         parts · {trips} supply runs ({money(trips * gas)})
       </p>
-      {runs.map((r, i) => (
+      {report.controls}
+      {report.items.map((r, i) => (
         <div className="hireCard slip" key={i}>
           <Person id={r.id} />
           <div className="details">
@@ -1144,7 +1221,7 @@ export function CrewReport({ s }: { s: Save }) {
                   {r.missed
                     ? "Missed"
                     : r.mistake
-                      ? "Rework"
+                      ? r.late ? "Late + rework" : "Rework"
                       : r.late
                         ? "Late"
                         : "Completed"}{" "}

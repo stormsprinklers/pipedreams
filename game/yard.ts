@@ -1099,16 +1099,17 @@ export function yard(
         wet(1, a, b, 128, 162);
         continue;
       }
+      const radiusFault = job === 12 && n === task.spot - 9;
       const reach =
         radius *
-        (([0, 9].includes(job) ||
+        ((radiusFault || [0, 9].includes(job) ||
           (job === 8 && !nozzleHeads.slice(0, save.work.step).includes(n)) ||
           (job === 31 && n === 0)) &&
         save.stage < 3 &&
         h.zone === testZone(save)
           ? 0.42
           : 1);
-      if (rotor) {
+      if (rotor || radiusFault) {
         if (!streams.naturalWidth) continue;
         const time = t + n * 733;
         const nozzleHeight = 24;

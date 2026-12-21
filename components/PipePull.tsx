@@ -24,7 +24,7 @@ const crops = [
   [742, 996, 410, 202],
   [12, 84, 1230, 248],
 ];
-function Part({
+export function Part({
   id,
   x,
   y,

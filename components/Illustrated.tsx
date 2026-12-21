@@ -1,4 +1,5 @@
-import { Scene as ServiceScene, Prop } from "./ServiceSprites";
+import { Scene as ServiceScene, Prop, TestRig } from "./ServiceSprites";
+import { Part as Pipe } from "./PipePull";
 import { Sprite, Water, RotorJet } from "./Sprites";
 import { repairKind, stationOpen, testZone, type Save } from "@/game/calls";
 import { systems } from "@/game/layout";
@@ -6,11 +7,13 @@ import {
   isRotor,
   rotorWindow,
   sprayPressure,
+  stripBand,
   cleanliness,
   mesh,
   passes,
   bolts,
   holes,
+  rim,
   grit,
   seat,
   operation,
@@ -63,7 +66,7 @@ export function Tile({
   );
 }
 type Scene = { s: Save; v: Values; p: Point | null };
-function Note({ x, y, text }: { x: number; y: number; text: string }) {
+function Note({ x, y, text, match }: { x: number; y: number; text: string; match?: boolean }) {
   const width = 20 + text.length * 9;
   return (
     <g transform={`translate(${x} ${y})`}>
@@ -73,8 +76,8 @@ function Note({ x, y, text }: { x: number; y: number; text: string }) {
         width={width}
         height="30"
         rx="6"
-        fill="#19192bea"
-        stroke="#d0a973"
+        fill={match ? "#18432c" : "#19192bea"}
+        stroke={match ? "#a9ec82" : "#d0a973"}
         strokeWidth="2"
       />
       <text
@@ -82,7 +85,7 @@ function Note({ x, y, text }: { x: number; y: number; text: string }) {
         y="7"
         fontSize="22"
         stroke="none"
-        fill="#fff0c1"
+        fill={match ? "#c1ff98" : "#fff0c1"}
       >
         {text}
       </text>
@@ -175,13 +178,23 @@ function Nozzle({ s, v }: Scene) {
   const sweep = v.arc ?? job.badArc,
     reach = v.radius ?? job.feet * 0.74,
     angle = job.start + (sweep * Math.PI) / 180;
-  const scale = 164 / job.reach,
+  const radius = 178;
+  const scale = radius / job.reach,
     active = s.main && stationOpen(s, testZone(s));
+  const throwRadius = (radius * reach) / job.feet;
+  const arcMatch = Math.abs(sweep - job.degrees) <= 5;
+  const reachMatch = Math.abs(reach - job.feet) <= 0.45;
   const point = (r: number, a: number) => [r * Math.cos(a), r * Math.sin(a)];
   const { low, high } = rotorWindow(job.degrees, s.difficulty);
   const bearing = (degrees: number) => job.start + (degrees * Math.PI) / 180;
-  const targetBand = `M${point(160, bearing(low))} A160 160 0 0 1 ${point(160, bearing(high))}`;
+  const targetBand = `M${point(radius, bearing(low))} A${radius} ${radius} 0 0 1 ${point(radius, bearing(high))}`;
   const screw = -36 * reach;
+  // Split at the midpoint so that a 360-degree arc closes exactly. The sprite
+  // fans overfill the mask, including the gaps between their rounded tips.
+  const arc = (r: number, degrees: number) =>
+    `M${point(r, job.start)} A${r} ${r} 0 0 1 ${point(r, bearing(degrees / 2))} A${r} ${r} 0 0 1 ${point(r, bearing(degrees))}`;
+  const edge = arc(throwRadius, sweep);
+  const target = arc(radius, job.degrees);
   return (
     <g>
       {job.property < 5 ? (
@@ -208,36 +221,48 @@ function Nozzle({ s, v }: Scene) {
             return null;
           return (
             <g key={i} transform={`translate(${x} ${y})`}>
-              <circle r="12" fill="#1d2423" stroke="#453830" />
-              <circle r="7" fill="#509acb" stroke="#1e375b" strokeWidth="3" />
+              <Sprite name="fieldkit" id={rotor ? 1 : 0} x={-10} y={-10} w={20} />
             </g>
           );
         })}
-        {active &&
-          !rotor &&
-          Array.from({ length: Math.ceil(sweep / 7) }, (_, i) => (
-            <g
-              key={i}
-              transform={
-                "rotate(" + ((job.start * 180) / Math.PI + i * 7) + ")"
-              }
-            >
-              <Water x={0} y={-14} w={(164 * reach) / job.feet} h={17} />
+        {active && !rotor && (
+          <>
+            <defs>
+              <clipPath id="sprayFootprint">
+                <path d={edge + " L0 0 Z"} />
+              </clipPath>
+            </defs>
+            <g clipPath="url(#sprayFootprint)">
+              {Array.from({ length: 8 }, (_, i) => (
+                <g key={i} className="nozzleMist" transform={`rotate(${i * 45})`}>
+                  <Water row={3} x={-0.73 * throwRadius} y={-1.47 * throwRadius}
+                    w={1.46 * throwRadius} h={1.75 * throwRadius} />
+                </g>
+              ))}
             </g>
-          ))}
+            <g fill="none" pointerEvents="none">
+              <path d={edge} stroke="#105071" strokeWidth="5" />
+              <path d={edge} stroke="#edffff" strokeWidth="2.5" />
+              <g strokeDasharray="1 10" strokeLinecap="round">
+                <path d={target} stroke="#153622" strokeWidth="7" />
+                <path d={target} stroke={reachMatch ? "#a9ff88" : "#ffda71"} strokeWidth="4" />
+              </g>
+            </g>
+          </>
+        )}
         {rotor ? (
           <g>
             <path
-              d={"M" + point(76, job.start) + "L" + point(175, job.start)}
+              d={"M" + point(28, job.start) + "L" + point(radius, job.start)}
               stroke="#f5f3de"
               strokeDasharray="7 6"
               strokeWidth="3"
             />
             {/* Fixed dial markings surround the animated head and jet. */}
             <g fill="none">
-              <circle r="160" stroke="#172a23aa" strokeWidth="9" />
+              <circle r={radius} stroke="#172a23aa" strokeWidth="9" />
               <circle
-                r="160"
+                r={radius}
                 stroke="#fff3c4"
                 strokeWidth="4"
                 strokeDasharray="2 12"
@@ -246,12 +271,12 @@ function Nozzle({ s, v }: Scene) {
               <path d={targetBand} stroke="#a6f575" strokeWidth="22" />
               <path d={targetBand} stroke="#439837" strokeWidth="12" />
               <path
-                d={`M${point(142, bearing(job.degrees))} L${point(178, bearing(job.degrees))}`}
+                d={`M${point(radius - 17, bearing(job.degrees))} L${point(radius + 15, bearing(job.degrees))}`}
                 stroke="#36291b"
                 strokeWidth="8"
               />
               <path
-                d={`M${point(142, bearing(job.degrees))} L${point(178, bearing(job.degrees))}`}
+                d={`M${point(radius - 17, bearing(job.degrees))} L${point(radius + 15, bearing(job.degrees))}`}
                 stroke="#ffdc60"
                 strokeWidth="4"
               />
@@ -259,7 +284,7 @@ function Nozzle({ s, v }: Scene) {
             {active && (
               <RotorJet
                 angle={job.start + (v.sweep * Math.PI) / 180}
-                reach={164}
+                reach={radius}
                 ms={v.sweepMs ?? 0}
               />
             )}
@@ -268,40 +293,76 @@ function Nozzle({ s, v }: Scene) {
                 "rotate(" + ((job.start * 180) / Math.PI + v.sweep) + ")"
               }
             >
-              <Sprite name="fieldkit" id={1} x={-68} y={-68} w={136} />
+              <Sprite name="fieldkit" id={1} x={-19} y={-19} w={38} />
             </g>
           </g>
         ) : (
           <>
-            <Sprite name="fieldkit" id={0} x={-68} y={-68} w={136} />
-            <g transform={`rotate(${screw})`}>
+            <Sprite name="fieldkit" id={0} x={-24} y={-24} w={48} />
+            <g transform={`rotate(${screw}) scale(.49)`}>
               <circle r="19" fill="url(#steelMetal)" stroke="#393240" />
               <path d="M-15 0H15" strokeWidth="6" />
               <path d="M0 0H23" stroke="#faf4c8" strokeWidth="5" />
               <circle cx="23" r="7" fill="#fff5c8" strokeWidth="2" />
             </g>
-            <g transform={`translate(${point(56, angle)})`}>
-              <circle r="12" fill="#30d0ea" stroke="#10334e" strokeWidth="3" />
-              <circle cy="-4" cx="-3" r="4" fill="white" stroke="none" />
+            <g transform={`translate(${point(26, angle)})`}>
+              <circle r="8" fill="#30d0ea" stroke="#10334e" strokeWidth="2" />
+              <circle cy="-2" cx="-2" r="3" fill="white" stroke="none" />
             </g>
           </>
         )}
       </g>
       <Note
-        x={70}
+        x={rotor ? 70 : 85}
         y={26}
-        text={(rotor ? "Arc " : "") + Math.round(rotor ? v.sweep : sweep) + "°"}
+        match={!rotor && arcMatch}
+        text={rotor ? "Arc " + v.sweep + "°" : Math.round(sweep) + "° / " + job.degrees + "°"}
       />
       <Note
-        x={530}
+        x={rotor ? 530 : 515}
         y={26}
-        text={rotor ? "Goal " + job.degrees + "°" : reach.toFixed(1) + " ft"}
+        match={!rotor && reachMatch}
+        text={rotor ? "Goal " + job.degrees + "°" : reach.toFixed(1) + " / " + job.feet + " ft"}
       />
     </g>
   );
 }
 
-function ValveBox({ s, v, p }: Scene) {
+// Use the actual silver head from the bonnet and the empty port from the
+// opened valve. The head spins on its own axis while the threads rise.
+function CoverScrew({ index, loose, done }: { index: number; loose: boolean; done: boolean }) {
+  const [x, y] = bolts[index];
+  const clip = "screwFace" + index;
+  return (
+    <g transform={`translate(${x} ${y})`} stroke="none">
+      <defs>
+        <clipPath id={clip}><ellipse rx={13} ry={10} /></clipPath>
+      </defs>
+      <g clipPath={`url(#${clip})`}>
+        <Sprite name="service" id={1} x={-298} y={-199} w={434} h={392} />
+      </g>
+      <svg x={-6} y={-27} width={12} height={29} overflow="hidden">
+        <g className="screwLift" style={{ transform: loose ? "translateY(-24px)" : "translateY(0)" }}>
+          {[27, 33, 39, 45].map((y) => (
+            <Sprite key={y} crop={[584, 377, 84, 32]} x={0} y={y} w={12} h={7} />
+          ))}
+        </g>
+      </svg>
+      <g className="screwLift" style={{ transform: loose ? "translateY(-24px)" : "translateY(0)" }}>
+        <g clipPath={`url(#${clip})`}>
+          <g transform="scale(1 .8)">
+            <g className="screwSpin" style={{ transform: loose ? "rotate(-540deg)" : "rotate(0deg)" }}>
+              <Tile id={6} x={83 - x} y={-y / .8} w={434} h={490} />
+            </g>
+          </g>
+        </g>
+        {!done && <circle r="17" stroke="#ffe69c" strokeWidth="2" fill="none" />}
+      </g>
+    </g>
+  );
+}
+
+export function ValveBox({ s, v, p }: Scene) {
   const op = operation(s),
     step = s.work.step;
   const opened = op.type === "clear",
@@ -340,9 +401,10 @@ function ValveBox({ s, v, p }: Scene) {
             strokeWidth="2"
             strokeDasharray="4 7"
           >
-            <circle cx={seat[0]} cy={seat[1]} r="158" />
+            <circle cx={seat[0]} cy={seat[1]} r={rim} stroke="#aeff89" strokeWidth={4} />
+            <circle cx={seat[0]} cy={seat[1]} r={18} />
             {holes.map(([x, y]) => (
-              <circle key={x} cx={x} cy={y} r={22} />
+              <circle key={x} cx={x} cy={y} r={12} />
             ))}
           </g>
         </>
@@ -395,33 +457,20 @@ function ValveBox({ s, v, p }: Scene) {
         />
       )}
       {op.type === "bolts" &&
-        bolts.map(([x, y], i) => (
-          <g key={i}>
-            {!(mask & (1 << i)) ? (
-              <circle
-                cx={x}
-                cy={y}
-                r="17"
-                stroke="#ffe69c"
-                strokeWidth="2"
-                fill="none"
-              />
-            ) : (
-              <text x={x + 10} y={y - 10} fill="#cff983" fontSize="22">
-                ✓
-              </text>
-            )}
-          </g>
-        ))}
+        bolts.map((_, i) => {
+          const done = !!(mask & (1 << i));
+          return <CoverScrew key={i} index={i} done={done} loose={step === 0 ? done : !done} />;
+        })}
     </g>
   );
 }
 export function Illustrated(props: Scene) {
   const { s } = props,
     k = repairKind(s);
-  if (k === 2) return <BodyLift {...props} />;
+  if (k === 2 || k === 14) return <BodyLift {...props} />;
   if (k === 6) return <Strip {...props} />;
   if (k === 8) return <NozzleSwap {...props} />;
+  if (k === 11 || (k === 10 && s.work.step > 0)) return <MainLine {...props} />;
   if (k === 9 || k === 10) return <Hydraulics {...props} />;
   if (k === 1) return <Nozzle {...props} />;
   if ([0, 5].includes(k)) return <Trench {...props} />;
@@ -432,7 +481,7 @@ function Ground() {
   return <Sprite name="service" id={2} x={0} y={0} w={600} h={392} />;
 }
 
-function RepairSprite({
+export function RepairSprite({
   crop,
   x,
   y,
@@ -459,6 +508,7 @@ function RepairSprite({
 }
 
 function BodyLift({ s, v }: Scene) {
+  const broken = s.work.step < 2 && repairKind(s) !== 14;
   const step = s.work.step,
     replacing = step === 2,
     rotor = isRotor(s);
@@ -513,14 +563,14 @@ function BodyLift({ s, v }: Scene) {
           >
             {rotor ? (
               <RepairSprite
-                crop={step < 2 ? "250 10 380 711" : "890 10 390 711"}
+                crop={broken ? "250 10 380 711" : "890 10 390 711"}
                 x={x - 90}
                 y={y - 58}
                 width={180}
               />
             ) : (
               <Sprite
-                id={step < 2 ? 2 : 1}
+                id={broken ? 2 : 1}
                 x={x - 72}
                 y={y - 43}
                 w={144}
@@ -532,18 +582,14 @@ function BodyLift({ s, v }: Scene) {
       )}
       {step === 0 && (
         <>
-          <g
-            transform={`rotate(${-240 * turn} 300 182)`}
-            style={{ filter: "drop-shadow(3px 4px 2px #11091499)" }}
-          >
-            <RepairSprite
-              crop="1556 0 306 724"
-              x={rotor ? 365 : 350}
-              y={153}
-              width={79}
-            />
+          <g transform={`translate(300 182) rotate(${-240 * turn})`}>
+            <path d="M92 0 A92 92 0 0 0 46 -79.7" fill="none" stroke="#15394b" strokeWidth="9" />
+            <path d="M92 0 A92 92 0 0 0 46 -79.7" fill="none" stroke="#ffedab" strokeWidth="4" />
+            <path d="M32 -87L59 -88L49 -66Z" stroke="#15394b" fill="#ffedab" strokeWidth="3" />
+            <circle cx={92} r={13} fill="#30d0ea" stroke="#15394b" />
+            <circle cx={89} cy={-4} r={4} fill="white" stroke="none" />
           </g>
-          <Note x={300} y={32} text={"↶ " + Math.round(turn * 100) + "%"} />
+          <Note x={300} y={32} text={"Unscrew ↶ " + Math.round(turn * 100) + "%"} />
         </>
       )}
       {step === 3 && (
@@ -571,12 +617,13 @@ function BodyLift({ s, v }: Scene) {
     </g>
   );
 }
-function Strip({ s, p, v }: Scene) {
-  const idx = s.work.step,
+function Strip({ s, v }: Scene) {
+  const band = stripBand(s),
+    idx = s.work.step,
     y = 84 + Math.min(7, v.nicks || 0) * 14;
   return (
     <g>
-      <Ground />
+      <ServiceScene sheet="beds" id={5} />
       {[0, 1].map((i) => (
         <Sprite
           key={i}
@@ -602,10 +649,10 @@ function Strip({ s, p, v }: Scene) {
         <Sprite id={6} x={-106} y={-75} w={212} h={255} />
       </g>
       <rect x="90" y="31" width="420" height="25" rx="8" fill="#382532" />
-      <rect x="329" y="33" width="80" height="21" fill="#91d55c" />
-      <rect x="409" y="33" width="96" height="21" fill="#c24634" />
+      <rect x={90 + 4.2 * band.low} y="33" width={4.2 * (band.high - band.low)} height="21" stroke="none" fill="#91d55c" />
+      <rect x={90 + 4.2 * band.high} y="33" width={4.2 * (100 - band.high)} height="21" stroke="none" fill="#c24634" />
       <rect
-        x={85 + (p ? v.depth : 0) * 4.2}
+        x={85 + v.depth * 4.2}
         y="24"
         width="10"
         height="39"
@@ -620,9 +667,16 @@ function NozzleSwap({ s, p, v }: Scene) {
   const y = v.raised ? v.stem : p && !v.seated ? clamp(p[1], 84, 238) : 238;
   return (
     <g>
-      <Ground />
-      <Sprite name="fieldkit" id={2} x={195} y={196} w={210} h={144} />
-      <svg x={260} y={y - 8} width={80} height={276 - y} overflow="hidden">
+      <svg width={600} height={140} viewBox="0 0 600 80" preserveAspectRatio="none" overflow="hidden">
+        <image href="/assets/tiles/rotor-turf.png" width={600} height={400} />
+      </svg>
+      <svg y={139} width={600} height={253} viewBox="0 79 600 253" overflow="hidden">
+        <image href="/assets/tiles/rotor-turf.png" width={600} height={400} />
+      </svg>
+      <g style={{ filter: "drop-shadow(2px 6px 4px #150c17bb)" }}>
+        <Sprite name="fieldkit" id={2} x={194} y={196} w={212} h={127} />
+      </g>
+      <svg x={260} y={y - 8} width={80} height={258 - y} overflow="hidden">
         <Sprite name="fieldkit" id={3} x={0} y={0} w={80} h={255} />
       </svg>
       <Sprite
@@ -647,6 +701,51 @@ function NozzleSwap({ s, p, v }: Scene) {
     </g>
   );
 }
+function MainLine({ s, v, p }: Scene) {
+  const op = operation(s);
+  if (op.type === "drag" && op.item === "Pressure regulator") {
+    const [x, y] = p ?? op.from;
+    return (
+      <g>
+        <ServiceScene sheet="brass" id={3} />
+        {s.main && <Water row={3} x={159} y={94} w={247} h={139} />}
+        <Prop part="regulator" x={x} y={y - 52} w={244} />
+      </g>
+    );
+  }
+  const [x, y] = p ?? [300, 326];
+  const scale = Math.min(1, Math.max(0.35, 1 - (y - 200) / 190));
+  return (
+    <g>
+      <image href="/assets/tiles/trench.png" width={600} height={392} preserveAspectRatio="none" />
+      {op.type === "drag" ? (
+        <>
+          <Pipe id={0} x={46} y={215} w={284} h={72} />
+          <Pipe id={1} x={554} y={215} w={284} h={72} />
+          {s.main && <Water row={3} x={159} y={94} w={247} h={139} />}
+          <defs>
+            <clipPath id="valveBoxRim">
+              <path clipRule="evenodd" d="M130 21H472Q523 21 538 83L562 249Q565 320 489 320H111Q35 320 38 249L62 83Q77 21 130 21Z M124 62Q89 62 85 110L68 247Q68 294 110 294H490Q532 294 532 247L515 110Q511 62 476 62Z" />
+            </clipPath>
+          </defs>
+          <g transform={`translate(${x} ${y}) scale(${scale}) translate(-300 -180)`} style={{filter:"drop-shadow(0 8px 4px #140d18aa)"}}>
+            <g clipPath="url(#valveBoxRim)"><ServiceScene sheet="brass" id={3} /></g>
+          </g>
+        </>
+      ) : (
+        <>
+          <Pipe id={0} x={300} y={215} w={886} h={72} />
+          {op.type === "dig" ? <SoilCover v={v} cover={<Ground />} /> :
+            [v.cutL, v.cutR].map((cut, i) => {
+              const mark = cut || (i ? 388 : 212);
+              return cut ? <image key={i} href="/assets/tiles/trench.png" x={mark-3} y={181} width={6} height={68} preserveAspectRatio="xMidYMid slice" /> :
+                <path key={i} d={`M${mark} 133v135`} stroke="#ffed9b" strokeDasharray="9 5" />;
+            })}
+        </>
+      )}
+    </g>
+  );
+}
 function Hydraulics({ s, v, p }: Scene) {
   const op = operation(s),
     step = s.work.step,
@@ -654,11 +753,13 @@ function Hydraulics({ s, v, p }: Scene) {
   if (op.type === "mesh")
     return (
       <g>
-        <Ground />
-        <Sprite id={7} x={60} y={66} w={480} h={264} />
+        <ServiceScene sheet="beds" id={5} />
+        <g style={{ filter: "drop-shadow(3px 9px 5px #1d1125aa)" }}>
+          <Sprite id={7} x={60} y={66} w={480} h={264} />
+        </g>
         {mesh.map(([x, y], i) => {
           const left = passes(i) - (v["m" + i] || 0),
-            size = 10 + left * 9;
+            size = 7 + left * 7;
           return (
             left > 0 && (
               <Sprite
@@ -701,83 +802,38 @@ function Hydraulics({ s, v, p }: Scene) {
       </g>
     );
   }
-  if (mist && op.type === "drag") {
-    const [x, y] = p ?? op.from;
-    return (
-      <g>
-        <ServiceScene sheet="brass" id={3} />
-        <Prop part="regulator" x={x} y={y - 60} w={244} />
-      </g>
-    );
-  }
-  if (step === 0)
-    return (
-      <g>
-        <Tile id={20} />
-        {[100, 500].map((x, i) => (
-          <g key={x}>
-            <circle cx={x} cy="112" r="51" fill="#242334" />
-            <svg x={x - 49} y="63" width="98" height="98">
-              <defs>
-                <clipPath id={"gauge" + i}>
-                  <circle cx="49" cy="49" r="47" />
-                </clipPath>
-              </defs>
-              <g clipPath={"url(#gauge" + i + ")"}>
-                <Tile id={10} w={98} h={98} crop="252 68 141 140" />
-              </g>
-            </svg>
-            <Note
-              x={x}
-              y={203}
-              text={
-                (i ? "Out " : "In ") +
-                (v["p0." + i] ? (i ? "19 PSI" : "52 PSI") : "—")
-              }
-            />
-          </g>
-        ))}
-      </g>
-    );
+  const live = s.main && stationOpen(s, testZone(s));
+  const [cx, cy] = p ?? (op.type === "drag" ? op.from : [306, 298]);
   return (
     <g>
-      <Ground />
-      <Tile id={20} h={162} crop="2 0 414 195" />
-      <ellipse
-        cx="300"
-        cy="156"
-        rx="83"
-        ry="22"
-        fill="#201d26"
-        stroke="#494355"
-        strokeWidth="10"
-      />
-      <g
-        transform={
-          "translate(" +
-          (p?.[0] ?? 300) +
-          " " +
-          (p?.[1] ?? (step === 1 ? 186 : 277)) +
-          ")"
-        }
-      >
-        <g transform="translate(0 24) rotate(90)">
-          <Sprite id={7} x={-89} y={-54} w={178} h={108} />
+      <TestRig id={step === 0 ? 0 : 1} />
+      {[155, 451].map((x, i) => {
+        const recorded = v["p0." + i];
+        const psi = live ? (i ? 19 : 52) : 0;
+        return (
+          <g key={x}>
+            <g transform={`translate(${x} 64) rotate(${psi * 2.68 - 134})`}>
+              <image href="/assets/tiles/pressure-needle.png" x="-15" y="-40" width="30" height="45" />
+            </g>
+            {step === 0 && (
+              <Note x={x} y={223} text={(i ? "Out " : "In ") + (recorded ? (i ? "19 PSI" : "52 PSI") : "—")} />
+            )}
+          </g>
+        );
+      })}
+      {step > 0 && (
+        <g transform={`translate(${cx} ${cy}) rotate(90) scale(.32)`}>
+          <g style={{ filter: "drop-shadow(6px 4px 4px #160c19aa)" }}>
+            <Sprite id={7} x={-240} y={-130} w={480} h={264} />
+          </g>
+          {mesh.map(([x, y], i) =>
+            step === 1 || !(v["m" + i] >= passes(i)) ? (
+              <Sprite key={i} name="fieldkit" id={7}
+                x={x - 311} y={y - 207} w={22} h={19} />
+            ) : null,
+          )}
         </g>
-        {mesh.map(([x, y], i) =>
-          step === 1 || !(v["m" + i] >= passes(i)) ? (
-            <Sprite
-              key={i}
-              name="fieldkit"
-              id={7}
-              x={(x - 300) * 0.263 - 6}
-              y={(y - 196) * 0.68 + 17}
-              w={13}
-              h={13}
-            />
-          ) : null,
-        )}
-      </g>
+      )}
     </g>
   );
 }

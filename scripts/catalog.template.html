@@ -19,6 +19,10 @@ body{background:#162e2d;padding:22px 3vw 90px;color:#ffedbf}
 .title{display:flex;gap:12px;align-items:center;margin-bottom:12px}
 .title a{font:25px VT323;text-decoration:none;color:#fff4c4;background:#206155;padding:4px 8px;border-radius:5px}
 .title h2{margin:0;font-size:clamp(18px,1.45vw,24px)}
+.playLinks{display:flex;gap:10px;margin-bottom:14px}
+.playLinks a{font:22px VT323;text-decoration:none;text-align:center;flex:1;padding:8px;color:#fff6d6;background:#286654;border:2px solid #204034;border-radius:6px;box-shadow:inset 0 2px #628c60,0 3px #162e2d}
+.playLinks a:hover,.playLinks a:focus-visible{background:#397e5b;outline:2px solid #ed9c30}
+.actions select{background:#fff0c8;border:2px solid #734633;font:20px VT323;color:#40211a;padding:8px;border-radius:5px}
 .still{background:#213834;border-radius:6px;border:3px solid #502b24;overflow:hidden;container-type:inline-size}
 .photo{width:100%;aspect-ratio:1.04;display:grid;place-items:center;overflow:hidden}
 .photo figure{margin:0;width:100%;padding:1cqw;border:0;box-shadow:none;border-radius:0}
@@ -39,12 +43,18 @@ body.zoom .entry:not(.large),body.zoom .intro{display:none}
 @keyframes pose{from,to{opacity:1}}
 </style>
 <div class="intro"><small>PIPE DREAMS &nbsp; / &nbsp; FIELD BOOK</small><h1>Repair gallery</h1>
-<p>34 repairs · 149 views. Use the arrows to see each stage with the walkthrough hidden. These are previews of the game screens, so the tools and dials are inactive.</p>
-<p>Refer to a repair number and step in chat, or write notes here and copy them together. Notes last until you close or refresh this page.</p>
-<div class="actions"><input type="search" placeholder="Search repairs" aria-label="Filter repairs"><button id="copy">Copy feedback</button><button id="download">Save notes</button></div></div>
+<p>34 repairs · 149 views. Play opens the repair in a new tab with the parts you need. Practice leaves your saves alone. Use the arrows to preview each step.</p>
+<p>Write notes under each repair, then copy or download them together. Notes stay in this browser when storage is available.</p>
+<div class="actions"><input type="search" placeholder="Search repairs" aria-label="Filter repairs"><select aria-label="Practice difficulty"><option value="PVC">PVC · Easy</option><option value="Galvanized">Galvanized · Medium</option><option value="Brass">Brass · Hard</option></select><button id="copy">Copy feedback</button><button id="download">Save notes</button></div></div>
 <div class="grid"><!--CARDS--></div>
 <script>
 const all=[...document.querySelectorAll('.entry')];
+const difficulty=document.querySelector('select');
+difficulty.onchange=()=>document.querySelectorAll('.playLinks a').forEach(a=>{
+ const url=new URL(a.href);
+ url.searchParams.set('difficulty',difficulty.value);
+ a.href=url.href;
+});
 function enlarge(card){
  const big=card.classList.toggle("large");
  document.body.classList.toggle('zoom',big);
@@ -52,6 +62,9 @@ function enlarge(card){
  card.scrollIntoView({block:'start'});
 }
 for(const card of all){
+ const notes=card.querySelector('textarea'),key='pipe-dreams-feedback-'+card.id;
+ try{notes.value=localStorage.getItem(key)??''}catch{}
+ notes.oninput=()=>{try{localStorage.setItem(key,notes.value)}catch{}};
  let current=0;
  const steps=[...card.querySelectorAll('.photo')];
  const moves=[...card.querySelectorAll('[data-dir]')];

@@ -1932,6 +1932,11 @@ canvas.parkedCar, canvas.dawnCar, canvas.rustyRide {
   }
 }
 
+.benchBoard .screwSpin,
+.benchBoard .screwLift {
+  transition: transform 460ms steps(23, end);
+  transform-origin: 0 0;
+}
 .benchBoard:not(.guided) .guide {
   display: none;
 }
@@ -2111,7 +2116,7 @@ article button.suggested {
   background: #fff5cb;
   border: 3px solid #3b1f1d;
   border-radius: 3px;
-  transition: left 0.07s linear;
+  pointer-events: none;
 }
 .tempo {
   display: flex;
@@ -2172,6 +2177,12 @@ article button.suggested {
   }
 }
 /* The four mist fans start at 84%, 85.5%, 86.6% and 84.8% of the cell. */
+.radiusStream {
+  animation: radiusFlow 480ms steps(8, end) infinite;
+}
+@keyframes radiusFlow {
+  to { transform: translateX(-4096px); }
+}
 .nozzleMist .waterStrip {
   animation: nozzleMist 340ms steps(1, end) infinite;
 }
@@ -2274,6 +2285,7 @@ canvas.garageWindow {
 }
 .airTiming i {
   position: absolute;
+  transform: translateX(-50%);
   top: -5px;
   width: 6px;
   height: 22px;
@@ -2310,6 +2322,25 @@ canvas.garageWindow {
   background: linear-gradient(to right, var(--ink) 36%, transparent 36% 64%, var(--ink) 64%);
   filter: drop-shadow(0 2px #fff1ad);
 }
+.practiceLinks {
+  display: flex;
+  gap: 10px;
+  align-items: center;
+  font-size: 17px;
+}
+.practiceLinks a {
+  color: #b6ecbd;
+  text-decoration: none;
+}
+.practiceLinks button {
+  background: transparent;
+  color: #ffe69c;
+  border: 0;
+  border-left: 1px solid #ffe69c80;
+  padding: 1px 0 1px 10px;
+  cursor: pointer;
+}
+.practiceLinks :hover { text-decoration: underline; }
 .pauseTab {
   position: absolute;
   z-index: 91;

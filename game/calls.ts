@@ -121,10 +121,10 @@ export const goods = [
     use: "Limit downstream pressure.",
   },
   {
-    name: "Head check valve",
+    name: "Check-valve head",
     price: 10,
     icon: "check" as const,
-    use: "Prevent low-head drainage.",
+    use: "Replacement sprinkler with a built-in check valve to prevent low-head drainage.",
   },
   {
     name: "Valve rebuild kit",
@@ -192,7 +192,7 @@ const originals = [
     client: "Jo Williams",
     pay: 140,
     part: 5,
-    tool: 0,
+    tool: -1,
     spot: 1,
     note: "I heard a crunch under the mower. Now there’s a fountain in my yard!",
   },
@@ -374,7 +374,7 @@ export const initial = {
   difficulty: "PVC" as Difficulty,
   nextDifficulty: null as Difficulty | null,
   music: 35,
-  repairVersion: 3,
+  repairVersion: 4,
   learnedRepairs: [] as number[],
   effects: 65,
   speed: 30,
@@ -616,6 +616,15 @@ export const repairKind = (s: Save) => taskFor(s)?.kind ?? current(s);
 export const testZone = (s: Save) => taskFor(s)?.zone ?? 1;
 export const stationOpen = (s: Save, z: number) =>
   s.zone === z || s.bleeds.includes(z);
+export function pipeKnock(previous: Save | null, next: Save) {
+  if (!previous || next.mode !== "work" || previous.mode !== "work" ||
+      previous.call !== next.call || previous.issue !== next.issue ||
+      next.stage === 3 || previous.stage === 3 ||
+      repairKind(next) !== 11 || repairKind(previous) !== 11) return false;
+  const zones = [previous.zone, next.zone, ...previous.bleeds, ...next.bleeds];
+  return zones.some(z => z > 0 && (previous.main && stationOpen(previous, z)) !==
+    (next.main && stationOpen(next, z)));
+}
 export const hasNextIssue = (s: Save) => s.issue + 1 < repairCount(s);
 export const activeJob = (
   s: Save,
@@ -652,6 +661,18 @@ export function nextIssue(s: Save): Save {
 }
 export const reputationStars = (points: number) =>
   Math.min(100, Math.max(0, points)) / 20;
+// Do not round a locked tier up to an apparently unlocked 3.0 or 4.0.
+export function ratingLabel(points: number) {
+  const stars = reputationStars(points);
+  const rounded = stars.toFixed(1);
+  return [3, 4, 5].includes(+rounded) && stars < +rounded
+    ? (+rounded - 0.1).toFixed(1)
+    : rounded;
+}
+export function reviewsToCommercial(s: Save) {
+  // Each 5-star review adds one point above the four-star target.
+  return Math.max(0, s.reviews.reduce((gap, stars) => gap + 4 - stars, 0));
+}
 const eligible = (rep: number, id: number) =>
   id === 7
     ? false
@@ -811,9 +832,13 @@ export const unfinished = (s: Save) =>
   s.mode === "schedule" || s.training
     ? 0
     : Math.max(0, s.route.length - s.call - Number(s.done));
+// The customer uses the same review odds for owner and employee visits.
+function customerReview(mood: number, chance: number) {
+  return chance < [0.5, 0.6, 0.7][mood] ? [5, 3, 1][mood] : 0;
+}
 // Roll once per accepted call. Keep early reviews private until ten paid jobs.
 function review(s: Save, mood: number, paid: boolean, random: () => number) {
-  const lastReview = random() < [0.5, 0.6, 0.7][mood] ? [5, 3, 1][mood] : 0;
+  const lastReview = customerReview(mood, random());
   const reviews = lastReview ? [...s.reviews, lastReview] : s.reviews;
   const completedJobs = s.completedJobs + Number(paid);
   return {
@@ -1293,13 +1318,46 @@ export function qualified(s: Save, id: number) {
   );
 }
 export function distribute(s: Save) {
-  const crew = readyWorkers(s);
-  let count = 0;
-  return offers(s).map(({ job }) =>
-    !qualified(s, job) || count >= crew.length * 4
-      ? PASS
-      : crew[count++ % crew.length].id,
-  );
+  const crew = readyWorkers(s).map(w => ({
+    id: w.id, calls: 0, elapsed: s.minute,
+    slots: vehicles[model(s, w.unit)].slots,
+    stock: vehicles[model(s, w.unit)].slots,
+  }));
+  return offers(s).map(({ job, time }) => {
+    if (!qualified(s, job)) return PASS;
+    // Budget for the work, driving and restocks, without peeking at the
+    // day's random rolls. Leave unrealistic appointments open for the owner.
+    const tasks = repairCount(s, job);
+    const needed = kitSize(tasks, requirements(job));
+    let best: typeof crew[number] | undefined, finish = Infinity;
+    for (const tech of crew) {
+      if (tech.calls >= 4 || (best && best.calls < tech.calls)) continue;
+      const trips = resupplies(needed, tech.stock, tech.slots);
+      const arrival = tech.elapsed + (tech.calls ? driveMinutes : 0) + trips * 60;
+      const person = candidates[tech.id];
+      const buffer = Math.ceil((105 * person.delay + 65 * person.mistake) / 100);
+      const end = arrival + laborTime(tasks, tech.id, false) + buffer;
+      if (arrival > time || end > closing) continue;
+      if (!best || tech.calls < best.calls || end < finish) {
+        best = tech;
+        finish = end;
+      }
+    }
+    if (!best) return PASS;
+    best.calls++;
+    best.elapsed = finish;
+    best.stock += resupplies(needed, best.stock, best.slots) * best.slots - needed;
+    return best.id;
+  });
+}
+const kitSize = (tasks: number, supplies: number[]) => 5 + tasks * 3 + load(supplies);
+const resupplies = (needed: number, stock: number, slots: number) =>
+  Math.max(0, Math.ceil((needed - stock) / slots));
+const laborTime = (tasks: number, id: number, mistake: boolean) =>
+  Math.round((60 + tasks * 28 + candidates[id].mistake * 2 + (mistake ? 65 : 0)) / 5) * 5;
+export function crewMood(missed: boolean, mistake: boolean, minutesLate: number) {
+  if (missed || minutesLate > 240 || (mistake && minutesLate > 0)) return 2;
+  return mistake || minutesLate > 0 ? 1 : 0;
 }
 function planRun(
   s: Save,
@@ -1324,16 +1382,13 @@ function planRun(
     0,
   );
   // Allow for a work kit and a selection of fittings on each route.
-  const needed = 5 + tasks * 3 + load(supplies) + (mistake ? 4 : 0);
-  const trips = Math.max(0, Math.ceil((needed - stock) / slots));
+  const needed = kitSize(tasks, supplies) + (mistake ? 4 : 0);
+  const trips = resupplies(needed, stock, slots);
   const travelTime =
     (first ? 0 : driveMinutes) + trips * 60 + (delayed ? 105 : 0);
   const arrival = elapsed + travelTime;
-  const late = arrival > time || delayed;
-  const work =
-    Math.round(
-      (60 + tasks * 28 + person.mistake * 2 + (mistake ? 65 : 0)) / 5,
-    ) * 5;
+  const late = arrival > time;
+  const work = laborTime(tasks, w.id, mistake);
   const end = arrival + work,
     missed = end > closing;
   const finish = Math.min(closing, end),
@@ -1342,8 +1397,8 @@ function planRun(
   const pay = missed
     ? 0
     : Math.round(rate(s, job) * (mistake ? 0.57 : 1) * (late ? 0.77 : 1));
-  const mood = missed || mistake || arrival - time > 240 ? 2 : late ? 1 : 0;
-  const stars = chance(2) < [50, 60, 70][mood] ? [5, 3, 1][mood] : 0;
+  const mood = crewMood(missed, mistake, arrival - time);
+  const stars = customerReview(mood, chance(2) / 100);
   const run: Run = {
     id: w.id,
     job,
@@ -1465,7 +1520,7 @@ function settleRuns(s: Save, through: number): Save {
   };
 }
 export function restore(s: Partial<Save>): Save {
-  const result = { ...initial, ...s, repairVersion: 3 };
+  const result = { ...initial, ...s, repairVersion: 4 };
   if (!validLevel(result.difficulty)) result.difficulty = "PVC";
   if (!validLevel(result.nextDifficulty)) result.nextDifficulty = null;
   result.town = { ...initial.town, ...s.town };
@@ -1509,12 +1564,24 @@ export function restore(s: Partial<Save>): Save {
     result.route = result.route.map((id) => (id === 7 ? replacement : id));
   }
   if (
-    s.repairVersion !== 3 &&
+    (s.repairVersion ?? 0) < 3 &&
     result.stage !== 3 &&
     [5, 6, 8, 9, 10].includes(repairKind(result))
   ) {
     result.work = initial.work;
     result.stage = 0;
+  }
+  if ((s.repairVersion ?? 0) < 4 && result.stage !== 3 && result.work.step) {
+    // Retain completed installations when loading the old diagnostic sequences.
+    const kind = repairKind(result), old = result.work.step;
+    const steps: Record<number, number[]> = {
+      10: [0, 1, 5], 11: [0, 0, 4, 4], 14: [0, 0, 2, 2, 3],
+    };
+    const step = steps[kind]?.[old];
+    if (step !== undefined) {
+      result.work = { step, values: {} };
+      result.stage = step ? 2 : 0;
+    }
   }
   if (
     (s.repairVersion ?? 0) < 2 &&

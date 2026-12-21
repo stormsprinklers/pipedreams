@@ -13,7 +13,7 @@ import { Sky } from "./Weather";
 import { firstContract, venues } from "@/game/layout";
 import { AudioScene, VolumeControls, cue } from "./AudioScene";
 import { PartIcon } from "./PartIcon";
-import { Activity, useEffect, useEffectEvent, useState } from "react";
+import { Activity, useEffect, useEffectEvent, useRef, useState } from "react";
 import {
   goods,
   tomorrow,
@@ -24,6 +24,7 @@ import {
   jobs,
   activeJob,
   repairKind,
+  pipeKnock,
   testZone,
   taskFor,
   workOrder,
@@ -31,7 +32,7 @@ import {
   hasNextIssue,
   nextIssue,
   canLogRepair,
-  reputationStars,
+  ratingLabel,
   reward,
   current,
   missing,
@@ -63,6 +64,7 @@ import { Workbench } from "./Workbench";
 import { FieldView } from "./FieldView";
 import {
   programStep,
+  practiceRepair,
   toggleBleed,
   syncWater,
   checkProgram,
@@ -73,7 +75,7 @@ import {
 import { Dispatch, Stock, Schedule, GarageStop } from "./Dispatch";
 import { CrewReport } from "./Team";
 import { buyUnit } from "@/game/calls";
-import { hire, lease } from "@/game/crew";
+import { hire, lease, spare } from "@/game/crew";
 import { yard, names } from "@/game/yard";
 import { SiteMap } from "./SiteMap";
 import { minuteMs, validLevel } from "@/game/difficulty";
@@ -201,6 +203,7 @@ export default function Game() {
   const [daylightPreview, showDaylight] = useState(false);
   const [previewFloor, setPreviewFloor] = useState(false);
   const [preview, setPreview] = useState(false);
+  const [practiceCode, setPracticeCode] = useState("");
   const [accounts, showAccounts] = useState(false);
   const ledger = accounts || save.loan.bankrupt;
   const intro = save.chapter !== "ready";
@@ -237,6 +240,11 @@ export default function Game() {
     task = taskFor(save),
     kind = repairKind(save),
     station = testZone(save);
+  const previousFlow = useRef<typeof save | null>(null);
+  useEffect(() => {
+    if (pipeKnock(previousFlow.current, save)) cue("hammer");
+    previousFlow.current = save;
+  }, [save]);
   const walkingToHead =
     kind === 8 && stage < 3 && !programStep(save) && !save.located;
   const searching = !!task && !save.located;
@@ -498,6 +506,20 @@ export default function Game() {
       try {
         const params = new URLSearchParams(window.location.search);
         const practice = params.get("practice");
+        const difficulty = params.get("difficulty");
+        const session = practiceRepair(
+          practice ?? "",
+          validLevel(difficulty) ? difficulty : initial.difficulty,
+        );
+        if (session && practice) {
+          setPreview(true);
+          setPracticeCode(practice);
+          setSave(session);
+          select(repairSpot(session));
+          setPanel("Repair");
+          setReady(true);
+          return;
+        }
         if (practice === "daylight") {
           setPreview(true);
           showDaylight(true);
@@ -507,6 +529,7 @@ export default function Game() {
         }
         if (
           practice === "crew" ||
+          practice === "northstar" ||
           practice === "warehouse" ||
           practice === "fleet"
         ) {
@@ -520,6 +543,15 @@ export default function Game() {
               certificate(i) ? 1 : v,
             ),
           };
+          if (practice === "northstar") {
+            setPreviewFloor(true);
+            demo = lease({ ...demo, cash: 5000000 }, 4);
+            for (let id = 0; id < 99; id++) {
+              demo = buyUnit(demo, 2);
+              demo = hire(demo, id, spare(demo)[0]);
+            }
+            for (let i = 0; i < 7; i++) demo = tomorrow(demo);
+          }
           if (practice === "fleet") {
             setPreviewFloor(true);
             demo = lease({ ...demo, cash: 5000000 }, 3);
@@ -905,7 +937,13 @@ export default function Game() {
           Unable to save. Check browser storage.
         </div>
       )}
-      {preview && !intro && !onBreak && (
+      {practiceCode && !onBreak && (
+        <div className="previewDay practiceLinks">
+          <a href={"/repair-guide.html#repair-" + practiceCode.slice(0, 2)}>‹ Gallery</a>
+          <button onClick={() => window.location.reload()}>Retry #{practiceCode.slice(0, 2)}</button>
+        </div>
+      )}
+      {preview && !practiceCode && !intro && !onBreak && (
         <button
           className="previewDay"
           onClick={() => window.location.assign("/")}
@@ -1075,7 +1113,7 @@ export default function Game() {
                     {save.completedJobs < 10
                       ? save.completedJobs + "/10"
                       : rep
-                        ? reputationStars(rep).toFixed(1)
+                        ? ratingLabel(rep)
                         : "—"}
                   </div>
                   {statement(save).warning && (
@@ -1184,6 +1222,7 @@ export default function Game() {
               {atGarage && <GarageStop save={save} update={enter} />}
               {!locked && working && winterizing && (
                 <Winterize
+                  pauseMs={breakTime.elapsed}
                   s={save}
                   update={(next) => {
                     setSave(next);
@@ -1559,7 +1598,9 @@ export default function Game() {
                                       ? "Winterization"
                                       : stage
                                         ? "Resume repair"
-                                        : "Inspect zone " + station + " valve"}
+                                        : kind === 11
+                                          ? "Expose main line"
+                                          : "Inspect zone " + station + " valve"}
                                   </button>
                                 ) : (
                                   <p>Service call · Zone {station}</p>

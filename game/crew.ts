@@ -2,14 +2,17 @@ import { levels, sickChance } from "./difficulty";
 import type { Save } from "./calls";
 
 export const sites = [
-  { name: "Home garage", rent: 0, people: 1, bays: 6 },
-  { name: "Mill Street", rent: 2000, people: 5, bays: 6 },
-  { name: "Rail Yard", rent: 5000, people: 14, bays: 15 },
-  { name: "Summit Works", rent: 15000, people: 40, bays: 41 },
+  { name: "Home garage", rent: 0, people: 1, bays: 6, wings: 1, row: 0 },
+  { name: "Mill Street", rent: 2000, people: 5, bays: 6, wings: 1, row: 0 },
+  { name: "Rail Yard", rent: 5000, people: 14, bays: 15, wings: 1, row: 1 },
+  { name: "Summit Works", rent: 15000, people: 40, bays: 41, wings: 1, row: 2 },
+  { name: "Northstar Depot", rent: 100000, people: 100, bays: 100, wings: 5, row: 2 },
 ];
+export const allowsManager = (tier: number) => tier >= 3;
 export const managerId = 5;
-// IDs map to pairs of authored poses, ten people per sheet.
-const talent: [string, number, string][] = [
+// Employee IDs persist in saves. The optional last field selects an existing
+// pair of portrait and greeting poses independently of the employee ID.
+const talent: [string, number, string, number?][] = [
   ["Skip Daly", 15, "I set three alarms. One of them is bound to work."],
   ["Dee Brooks", 28, "I can hear a leak over the sound of my own podcast."],
   ["Rusty Watts", 43, "Two things I trust. My meter and this mustache."],
@@ -78,11 +81,72 @@ const talent: [string, number, string][] = [
   ],
   ["Duke James", 57, "My shades are prescription. So is my coffee."],
   ["Frankie Hart", 29, "I work fast because the taco truck leaves at two."],
+  ["Marco Vega", 48, "My first word was probably 'lefty loosey'.", 13],
+  ["Tess Bell", 27, "I can parallel park a trailer. Once.", 8],
+  ["Gil Voss", 81, "I can tell the pipe size by the sound of the bill.", 36],
+  ["Wren Ford", 36, "I take before pictures. Sometimes even before I dig.", 17],
+  ["Hugo Finch", 64, "You bring the plans. I'll bring the plans that actually work.", 24],
+  ["Sasha Moon", 55, "I run a tight ship and a pretty loose garden club.", 29],
+  ["Max Rivers", 21, "I own a shovel. We're getting acquainted.", 6],
+  ["June Ellis", 88, "I remember when every timer in town had a little wheel.", 15],
+  ["Ian Roe", 45, "I find lost valves. Nobody asks me to find their keys.", 22],
+  ["Bree Kent", 69, "I'm here to save water and the last maple donut.", 25],
+  ["Theo Hale", 59, "I'll take the uphill calls. Training for a race.", 12],
+  ["Pearl Lin", 91, "Half the trees on Oak Street owe me their lives.", 37],
+  ["Nate Page", 33, "The radio in my truck only plays weather reports.", 0],
+  ["Iris Lake", 52, "I test every zone. Even the one they swear works.", 11],
+  ["Rudy Knight", 76, "I keep a clean truck. Don't check the glove box.", 16],
+  ["Zoe Dawn", 42, "I charge extra for rescuing garden gnomes. Just kidding.", 34],
+  ["Ben Rios", 62, "I was a drummer. Water hammer drives me nuts.", 20],
+  ["Polly Wade", 30, "I brought lucky socks and dry socks.", 14],
+  ["Cal Drake", 86, "I label both ends of a wire. Radical, I know.", 10],
+  ["Neve Stone", 49, "I can fix your drip line before my tea goes cold.", 23],
+  ["Samir Gill", 72, "My van carries enough fittings for a small fountain.", 9],
+  ["Remy Shaw", 40, "I keep score against the tree roots.", 33],
+  ["Lou Bass", 23, "I volunteered for the muddy jobs. Before I saw them.", 31],
+  ["Dara Kim", 80, "I can spot a tilted rotor from a moving bus.", 3],
+  ["Oscar North", 53, "My boots have seen things.", 30],
+  ["Mara Pike", 36, "I name the frogs in the valve boxes.", 1],
+  ["Walt York", 96, "I installed that park's first main line. In the rain.", 7],
+  ["Ember Gill", 61, "My truck is a rolling hardware store with cupholders.", 32],
+  ["Cole Lane", 57, "I dig straight trenches and tell crooked stories.", 26],
+  ["Lucy Quinn", 26, "I practice my knots on spare drip tubing.", 39],
+  ["Gabe Flynn", 50, "I trade repair tips for fishing spots.", 2],
+  ["Rae Burke", 75, "It's only a mystery until we check the timer.", 27],
+  ["Malik Woods", 66, "No lawn left behind. Unless the gate is locked.", 18],
+  ["Ellie Tate", 34, "I can smell fresh sod a block away.", 21],
+  ["Art Mason", 89, "I retired on Friday. By Monday I missed digging.", 4],
+  ["Opal Reid", 69, "You know what's better than a spare fuse? Two.", 35],
+  ["Ty Mills", 31, "The headphones are for podcasts about grass.", 28],
+  ["Ada Lowe", 84, "I keep all the original manuals. Yes, even that one.", 19],
+  ["Sol King", 64, "I work best in the shade. We'll plant some.", 38],
+  ["Kim Moss", 41, "My kneepads have more miles than my car.", 17],
+  ["Vince Wolf", 32, "I like long walks along the main line.", 0],
+  ["Liv Holt", 48, "I'll remember the dog's name before the street name.", 11],
+  ["Felix Reed", 68, "I check the forecast before I set a single start time.", 22],
+  ["Fran Dale", 90, "I taught my whole bowling team to winterize.", 37],
+  ["Joe Winter", 56, "My toolbox has a drawer for snacks.", 16],
+  ["Pia Banks", 44, "I keep a towel in the cab for reasons.", 29],
+  ["Eli Dell", 24, "I'm saving up for a metal detector. For work, mostly.", 31],
+  ["Sage Park", 71, "My favorite color is healthy lawn.", 3],
+  ["Amos Webb", 85, "I still have my first valve key.", 24],
+  ["Beck Ross", 52, "Even my houseplants are on a schedule.", 33],
+  ["Ravi Day", 82, "I mapped the golf course one sprinkler at a time.", 9],
+  ["Izzy Fields", 47, "The shovel rides up front. It gets carsick.", 14],
+  ["Leonard Grey", 94, "I built a sprinkler clock before I owned a watch.", 7],
+  ["Nell Frost", 58, "I make a great first impression on suspicious cats.", 8],
+  ["Pete Summers", 39, "The trick is remembering where you put the lid.", 13],
+  ["Dani Cruz", 65, "I have a very good ear for very bad bearings.", 25],
+  ["Ali Rhodes", 28, "My first project was Mom's garden. She paid in cookies.", 6],
+  ["Tina Hart", 78, "I plan my routes around the school bus.", 23],
+  ["Vic Crane", 54, "I've never lost a screwdriver for more than a week.", 30],
+  ["Luz Vega", 73, "I leave every flower bed better than I found it.", 32],
 ];
-export const candidates = talent.map(([name, wage, line], id) => {
+export const candidates = talent.map(([name, wage, line, portrait], id) => {
   const gap = (100 - wage) / 85;
   return {
     id,
+    portrait: portrait ?? id,
     name,
     line,
     wage,
@@ -156,7 +220,8 @@ export const roster = (s: Save) =>
   s.shop.people.filter((w) => w.id !== managerId && w.starts <= s.day);
 export const availableCandidates = (s: Save) =>
   candidates.filter((c) =>
-    c.id === managerId ? s.shop.tier === 3 : c.id < [5, 5, 15, 40][s.shop.tier],
+    c.id === managerId ? allowsManager(s.shop.tier) :
+      c.id < Math.max(5, renting(s).people + Number(s.shop.tier === 2)),
   );
 export function canLease(s: Save, tier: number) {
   const site = sites[tier];
@@ -167,7 +232,7 @@ export function canLease(s: Save, tier: number) {
     s.cash >= site.rent &&
     owned(s).length <= site.bays &&
     s.shop.people.length < site.people &&
-    (tier === 3 || !s.shop.people.some((w) => w.id === managerId))
+    (allowsManager(tier) || !s.shop.people.some((w) => w.id === managerId))
   );
 }
 export function lease(s: Save, tier: number): Save {

@@ -1,10 +1,11 @@
 import { Sprite, Water } from "./Sprites";
 import { StationBoard } from "./StationBoard";
-import { Illustrated, Tile, SoilCover } from "./Illustrated";
-import { Prop, Scene, Head, type Part } from "./ServiceSprites";
-import { repairKind, type Save } from "@/game/calls";
+import { Illustrated, Tile, SoilCover, ValveBox, RepairSprite } from "./Illustrated";
+import { Prop, Scene, Head, TestRig, type Part } from "./ServiceSprites";
+import { repairKind, stationOpen, testZone, type Save } from "@/game/calls";
 import {
   operation,
+  isRotor,
   dist,
   locator,
   type Op,
@@ -61,10 +62,12 @@ function Adjustment({
   id,
   op,
   v,
+  live,
 }: {
   id: number;
   op: Extract<Op, { type: "tune" }>;
   v: Values;
+  live: boolean;
 }) {
   const n = v[op.key] ?? op.start,
     angle =
@@ -72,35 +75,44 @@ function Adjustment({
   const readout =
     op.key === "split"
       ? n * 2 + " / " + (120 - n) * 2 + " GPH"
-      : op.key === "close"
-        ? Math.round(30 + 60 / n) + " PSI surge"
-        : op.key === "diffuser"
-          ? n < 4
-            ? "Dry near head"
-            : n > 6
-              ? "Short of flag"
-              : "Even coverage"
-          : op.label;
-  if (id === 11)
+      : op.label;
+  if (id === 13) {
+    const reach = 30 + (3 - n) * 2;
+    return (
+      <>
+        <image href="/assets/tiles/rotor-range.png" width={600} height={392} preserveAspectRatio="none" />
+        <Prop part="flag" x={542} y={229} w={43} />
+        {live && (
+          <svg x={88} y={88} width={512} height={220} overflow="hidden">
+            <image className="radiusStream" href="/assets/tiles/radius-stream.png" width={4096} height={1980} y={-n * 220} />
+          </svg>
+        )}
+        <Tag x={472} y={38} label="Lawn edge · 30 ft" />
+        <Tag x={139} y={325} label={live ? n > 3 ? "Short throw" : n < 3 ? "Overspray" : "Even coverage" : "No flow"} />
+        <Tag x={454} y={325} label={reach + " ft"} />
+        <g transform={`translate(300 325) rotate(${angle})`}>
+          <defs><clipPath id="radiusScrew"><circle r={45} /></clipPath></defs>
+          <circle r={49} fill="#261f2a" stroke="#ffdf91" strokeWidth={3} />
+          <g clipPath="url(#radiusScrew)">
+            <Tile id={6} x={-648} y={-1013} w={1736} h={1960} />
+          </g>
+          <circle cy={-44} r={9} fill="#69dffd" strokeWidth={3} />
+        </g>
+      </>
+    );
+  }
+  if (id === 11 || id === 12)
     return (
       <>
         <Scene sheet="brass" id={3} />
-        <Prop part="regulator" x={300} y={155} w={244} />
-        <Prop part="knob" x={300} y={260} w={158} angle={angle} />
-        <Tag x={455} y={295} label={n + " PSI"} />
+        <Prop part="regulator" x={302} y={163} w={277} h={295} />
+        <Prop part="knob" x={300} y={273} w={124} angle={angle} />
+        <Tag x={450} y={283} label={"Set " + n + " " + op.unit} />
       </>
     );
   return (
     <>
-      {id === 13 ? (
-        <>
-          <Scene sheet="beds" id={3} />
-          <Prop part="flag" x={510} y={109} w={56} />
-          <Prop part="impact" x={100} y={189} w={120} />
-          <Water x={133} y={18} w={Math.min(440, 515 - n * 20)} h={150} />
-          {n > 0 && <Water row={3} x={65} y={116} w={70 + n * 20} h={72} />}
-        </>
-      ) : id === 25 ? (
+      {id === 25 ? (
         <>
           <Scene sheet="beds" id={4} />
           <Prop part="tube" x={300} y={150} w={790} h={67} />
@@ -111,7 +123,7 @@ function Adjustment({
           <Scene sheet="beds" id={4} />
           {[115, 478].map((x, i) => (
             <g key={x}>
-              <Prop part="tube" x={x} y={132} w={260} />
+              <Prop part="tube" x={x} y={132} w={336} h={60} />
               <Prop part="barb" x={x} y={132} w={142} />
               <Tag x={x} y={210} label={(i ? 120 - n : n) + " emitters"} />
             </g>
@@ -120,7 +132,8 @@ function Adjustment({
       ) : (
         <Scene sheet="brass" id={2} />
       )}
-      <Prop part="knob" x={300} y={260} w={198} angle={angle} />
+      <rect x="213" y="185" width="174" height="168" rx="18" fill="#332735" stroke="#edb165" />
+      <Prop part="knob" x={300} y={260} w={145} angle={angle} />
       <Tag x={300} y={35} label={readout} />
       <Tag x={300} y={367} label={n + " " + op.unit} />
     </>
@@ -137,16 +150,15 @@ function Bank({ x, y, w }: { x: number; y: number; w: number }) {
   );
 }
 const fittings: Record<string, [Part, number]> = {
-  Regulator: ["regulator", 110],
   "Check valve": ["check", 71],
   "Torn diaphragm": ["torn", 186],
-  Diaphragm: ["diaphragm", 141],
+  Diaphragm: ["diaphragm", 186],
   "Return spring": ["spring", 108],
   "Ball valve": ["ball", 142],
   "Sch 80 manifold": ["header", 201],
   "Union valve": ["valve", 85],
-  "Failed stop": ["stop", 203],
-  "Stop and waste": ["stop", 203],
+  "Failed stop": ["stop", 272],
+  "Stop and waste": ["stop", 272],
   "Locator clip": ["clip", 127],
   "Marker flag": ["flag", 61],
   "Goof plug": ["plug", 79],
@@ -155,8 +167,6 @@ const fittings: Record<string, [Part, number]> = {
   "Drip elbow": ["elbow", 131],
   "Drip reducer": ["reducer", 176],
   "Gel connector": ["cap", 109],
-  "Adapter plug": ["adapter", 130],
-  "24 VAC adapter": ["adapter", 98],
   "Common return": ["common", 157],
 };
 function Moving({
@@ -170,16 +180,27 @@ function Moving({
     part = fittings[op.item];
   if (part) return <Prop part={part[0]} x={x} y={y} w={part[1]} />;
   switch (op.item) {
+    case "Pressure regulator":
+      return <Prop part="regulator" x={x} y={y - 60} w={244} />;
+    case "Adapter plug":
+    case "24 VAC adapter":
+      return <Adapter x={x} y={y} />;
     case "Valve bank":
-      return <Bank x={x} y={y} w={p ? 244 : 340} />;
-    case "New solenoid":
-      return <Sprite x={x - 56} y={y - 61} w={112} h={122} />;
+      return <Bank x={x} y={y} w={340} />;
     case "Original body":
     case "Pop-up body":
       return <Sprite id={1} x={x - 59} y={y - 92} w={118} h={184} />;
     default:
       return <Sprite name="extras" id={4} x={x - 66} y={y - 66} w={132} />;
   }
+}
+function Adapter({ x, y }: { x: number; y: number }) {
+  const inserted = dist([x, y], [102, 210]) < 36;
+  return (
+    <svg x={x - 70} y={y - (inserted ? 50 : 87)} width={140} height={176} overflow="hidden">
+      <Prop part="adapter" x={70} y={inserted ? 50 : 87} w={136} />
+    </svg>
+  );
 }
 function StemCheck({
   press,
@@ -225,16 +246,27 @@ function StemCheck({
     </>
   );
 }
+export function DrainScene({ s }: { s: Save }) {
+  return (
+    <>
+      <Scene sheet="beds" id={2} />
+      <Water row={2} x={402} y={229} w={176} h={75} />
+      {[[110,117],[300,170],[490,229]].map(([x,y]) =>
+        isRotor(s) ? (
+          <RepairSprite key={x} crop="890 10 390 228" x={x-26} y={y+4} width={52} />
+        ) : <Head key={x} x={x} y={y} size={64} up={false} />
+      )}
+    </>
+  );
+}
 function Hardware({ s, v, p }: Props) {
   const op = operation(s),
     id = repairKind(s) + 1,
+    live = s.main && stationOpen(s, testZone(s)),
     step = s.work.step,
     progress = v["p" + step] || 0;
   const turning = op.type === "turn" ? progress * op.amount : 0;
   switch (id) {
-    case 12:
-      return <Scene sheet="brass" id={step ? 3 : 2} />;
-    case 15:
     case 17:
     case 33: {
       if (
@@ -260,58 +292,29 @@ function Hardware({ s, v, p }: Props) {
             )}
           </>
         );
-      if (op.type === "probe")
-        return (
-          <>
-            <Scene sheet="beds" id={2} />
-            {op.nodes.map(([x, y], i) => (
-              <g key={x}>
-                {i === 2 && (
-                  <Water row={2} x={x - 88} y={y - 15} w={176} h={75} />
-                )}
-                <Head x={x} y={y - 15} size={64} up={false} />
-              </g>
-            ))}
-          </>
-        );
-      const open = op.type === "drag",
-        grade = op.type === "lift" ? (v.grade ?? 48) : 0;
       return (
         <>
-          <Sprite name="service" id={3} x={0} y={-106} w={600} />
-          {id === 15 && step === 3 && (
-            <Prop part="check" x={300} y={236} w={60} />
+          {op.type === "drag" ? (
+            <>
+              <image href="/assets/tiles/rotor-turf.png" width={600} height={400} y={-4} />
+            </>
+          ) : (
+            <StemCheck press={false} point={null} grade={op.type === "lift" ? v.grade : 22} />
           )}
-          {!open && (
-            <g
-              transform={
-                "translate(300 " + (190 + grade) + ") rotate(" + turning + ")"
-              }
-            >
-              <Sprite id={1} x={-66} y={-103} w={132} h={205} />
-              {op.type === "wipe" && (
-                <g opacity={1 - progress}>
-                  <Sprite
-                    name="fieldkit"
-                    id={7}
-                    x={-58}
-                    y={-66}
-                    w={59}
-                    h={38}
-                  />
-                </g>
-              )}
+          {op.type === "wipe" && (
+            <g opacity={1 - progress}>
+              <Sprite name="fieldkit" id={7} x={238} y={154} w={59} h={38} />
+            </g>
+          )}
+          {op.type === "turn" && (
+            <g transform={`rotate(${turning} 300 182)`} style={{ filter: "drop-shadow(3px 4px 2px #11091499)" }}>
+              <RepairSprite crop="1556 0 306 724" x={350} y={153} width={79} />
             </g>
           )}
           {op.type === "lift" && (
             <>
-              <path
-                d="M90 95H220M380 95H510"
-                stroke="#fff5ad"
-                strokeWidth={3}
-                strokeDasharray="8 6"
-              />
-              <Tag x={115} y={62} label="Turf level" />
+              <path d="M135 148H215M385 148H465" stroke="#fff5ad" strokeWidth={3} />
+              <Tag x={107} y={112} label="Turf level" />
             </>
           )}
         </>
@@ -334,7 +337,7 @@ function Hardware({ s, v, p }: Props) {
       ) : (
         <>
           <Sprite name="service" id={1} x={0} y={-107} w={600} />
-          {step === 4 && <Prop part="diaphragm" x={300} y={185} w={180} />}
+          {step === 4 && <Prop part="diaphragm" x={300} y={235} w={186} />}
         </>
       );
     case 18:
@@ -346,15 +349,15 @@ function Hardware({ s, v, p }: Props) {
           <Scene
             sheet="brass"
             id={open && id !== 19 ? 1 : 0}
-            x={id === 18 ? -120 : id === 31 ? 0 : -62}
-            y={-4}
-            w={720}
-            h={475}
+            x={id === 18 ? -187 : id === 31 ? -7 : -62}
+            y={id === 18 ? -22 : -10}
+            w={id === 18 ? 790 : 720}
+            h={id === 18 ? 522 : 475}
           />
-          {id === 19 && step === 0 && (
+          {id === 19 && step === 0 && s.main && (
             <Water row={1} x={408} y={19} w={131} h={161} />
           )}
-          {id === 31 && step === 0 && (
+          {id === 31 && step === 0 && s.main && (
             <Water row={2} x={230} y={184} w={160} h={55} />
           )}
           {id === 18 && step === 2 && (
@@ -362,9 +365,14 @@ function Hardware({ s, v, p }: Props) {
               <Sprite name="fieldkit" id={7} x={117} y={151} w={45} h={34} />
             </g>
           )}
-          {open && op.type === "turn" && (
+          {id === 19 && op.type === "turn" && (
+            <g transform={`rotate(${turning} 460 162)`}>
+              <RepairSprite crop="1556 0 306 724" x={425} y={135} width={70} />
+            </g>
+          )}
+          {open && op.type === "turn" && id !== 19 && (
             <Prop
-              part={id === 19 ? "ball" : "driver"}
+              part="driver"
               x={op.at[0]}
               y={op.at[1]}
               w={127}
@@ -395,12 +403,14 @@ function Hardware({ s, v, p }: Props) {
     case 21:
       return (
         <>
-          <Scene sheet="roots" id={2} />
-          {step < 3 && <Prop part="stop" x={300} y={205} w={221} />}
+          <TestRig id={2} />
+          {step < 3 && <Prop part="stop" x={300} y={163} w={272} />}
           {step === 0 && (
-            <Prop part="key" x={305} y={81} w={131} angle={turning} />
+            <g transform={`translate(300 48) scale(${Math.max(0.17, Math.cos(turning * Math.PI / 180))} 1)`}>
+              <Prop part="key" x={0} y={0} w={82} />
+            </g>
           )}
-          {step === 1 && <Water row={2} x={258} y={245} w={164} h={80} />}
+          {step === 1 && s.main && <Water row={2} x={251} y={197} w={164} h={80} />}
         </>
       );
     case 22: {
@@ -429,7 +439,7 @@ function Hardware({ s, v, p }: Props) {
               />
             </>
           ) : (
-            <Sprite name="extras" id={3} x={178} y={74} w={244} />
+            <Tile id={16} y={-72} h={536} />
           )}
         </>
       );
@@ -483,9 +493,14 @@ function Hardware({ s, v, p }: Props) {
             <Prop part="plug" x={122} y={183} w={68} angle={90} />
           )}
           {step >= 3 && <Prop part="barb" x={300} y={201} w={221} />}
-          {op.type === "wipe" && <Water x={486} y={154} w={134} h={129} />}
+          {op.type === "wipe" && live && <Water x={512} y={129} w={112} h={87} />}
           {id === 23 && !step && (
-            <Water row={1} x={67} y={39} w={110} h={155} />
+            <>
+              <svg x={113} y={183} width={18} height={20} viewBox="51 174 25 80" preserveAspectRatio="none" overflow="hidden">
+                <image href="/assets/tiles/garden.png" width={1254} height={1254} preserveAspectRatio="none" />
+              </svg>
+              {live && <Water row={1} x={67} y={39} w={110} h={155} />}
+            </>
           )}
         </>
       );
@@ -507,33 +522,31 @@ function Hardware({ s, v, p }: Props) {
       if (op.label === "Fault reset")
         return (
           <>
-            <Scene sheet="electric" id={1} x={-249} y={-12} w={600} />
-            <Prop part="knob" x={118} y={175} w={102} angle={turning} />
-            <Scene sheet="electric" id={5} x={340} w={260} />
+            <Scene sheet="electric" id={1} />
+            <Prop part="knob" x={362} y={189} w={102} angle={turning} />
           </>
         );
+      if (op.label === "New solenoid" || op.label === "Solenoid")
+        return <ValveBox s={s} v={v} p={p} />;
       const meter = op.type === "probe" && id !== 34;
       return (
         <>
-          <Scene
-            sheet="electric"
-            id={4}
-            x={meter ? 166 : 0}
-            w={meter ? 434 : 600}
-          />
-          {meter && <Scene sheet="electric" id={1} x={0} w={172} />}
-          {op.label === "New solenoid" && (
-            <Sprite name="service" id={0} x={0} y={-100} w={600} />
-          )}
-          {op.label === "Solenoid" && (
-            <Prop part="driver" x={396} y={163} w={100} angle={turning} />
-          )}
+          {meter ? (
+            <>
+              <svg width={218} height={392} viewBox="253 0 218 392" overflow="hidden">
+                <Scene sheet="electric" id={0} />
+              </svg>
+              <svg x={222} width={378} height={392} viewBox="95 0 378 392" overflow="hidden">
+                <Scene sheet="electric" id={4} />
+              </svg>
+            </>
+          ) : <Scene sheet="electric" id={4} />}
           {id === 34 && step === 0 && (
             <g opacity={1 - progress}>
               <Water row={2} x={27} y={70} w={551} h={271} />
             </g>
           )}
-          {id === 34 && step === 1 && (
+          {id === 34 && step === 1 && s.main && (
             <Water row={1} x={348} y={4} w={102} h={146} />
           )}
         </>
@@ -542,8 +555,8 @@ function Hardware({ s, v, p }: Props) {
     case 27:
       return (
         <>
-          <Scene sheet="electric" id={3} />
-          {step === 0 && <Prop part="adapter" x={304} y={225} w={130} />}
+          <TestRig id={3} />
+          {step === 0 && <Adapter x={102} y={210} />}
         </>
       );
     case 30:
@@ -554,7 +567,7 @@ function Hardware({ s, v, p }: Props) {
           <Scene sheet="beds" id={0} />
           {op.nodes.map(([x, y], i) => (
             <g key={x}>
-              {[-1, 1].map((d) => (
+              {live && [-1, 1].map((d) => (
                 <g
                   key={d}
                   transform={
@@ -563,13 +576,13 @@ function Hardware({ s, v, p }: Props) {
                 >
                   <Water
                     x={0}
-                    y={i === 2 ? -35 : -99}
+                    y={i === 2 ? -52 : -99}
                     w={i === 2 ? 59 : 155}
                     h={i === 2 ? 64 : 126}
                   />
                 </g>
               ))}
-              <Head x={x} y={y - 8} size={45} />
+              <Head x={x} y={live ? y - 8 : y + 30} size={31} up={live} />
             </g>
           ))}
         </>
@@ -586,11 +599,11 @@ export function RepairArt(props: Props) {
     id = repairKind(s) + 1,
     key = "p" + s.work.step,
     done = v[key] || 0;
-  const early = id <= 11;
+  const early = id <= 12 || id === 15;
   return (
     <>
       {op.type === "tune" ? (
-        <Adjustment id={id} op={op} v={v} />
+        <Adjustment id={id} op={op} v={v} live={s.main && stationOpen(s, testZone(s))} />
       ) : early ? (
         <>
           <defs>
@@ -620,7 +633,9 @@ export function RepairArt(props: Props) {
             <SoilCover
               v={v}
               cover={
-                id === 32 ? (
+                id === 21 ? (
+                  <Tile id={1} crop="4 282 410 130" />
+                ) : id === 32 ? (
                   <Scene sheet="roots" id={0} />
                 ) : id === 33 ? (
                   <Sprite name="service" id={2} x={0} y={-106} w={600} />
@@ -635,14 +650,15 @@ export function RepairArt(props: Props) {
             op.nodes.map(([x, y, label, result], i) => (
               <g key={i}>
                 <Ring at={[x, y]} />
-                {id !== 30 && <Tag x={x} y={y - 57} label={label} />}
-                {!!v[key + "." + i] && <Tag x={x} y={y + 58} label={result} />}
+                {id !== 30 && <Tag x={id === 27 && i < 2 ? 218 : x} y={id === 27 && i < 2 ? y - 16 : y - 57} label={label} />}
+                {!!v[key + "." + i] && <Tag x={id === 27 && i < 2 ? 218 : x} y={id === 27 && i < 2 ? y + 18 : y + 58} label={result} />}
               </g>
             ))}
           {op.type === "drag" && (
             <>
               {(p || hint) && <Ring at={op.to} r={35} />}
               {id !== 30 &&
+                op.item !== "New solenoid" &&
                 op.item !== "Spring test" &&
                 op.item !== "Travel test" && <Moving op={op} p={p} />}
               {id === 30 && hint && !p && <Ring at={op.from} r={25} />}
@@ -674,7 +690,7 @@ export function RepairArt(props: Props) {
                     w={147}
                   />
                 ) : (
-                  op.label !== "Flush line" && (
+                  op.label !== "Flush line" && op.label !== "Drain inspection" && (
                     <Sprite
                       id={8}
                       x={(p?.[0] ?? op.at[0]) - 39}

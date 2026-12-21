@@ -84,6 +84,9 @@ export function Controller({
   const running = save.zone > 0;
   const op = operation(save);
   function lesson() {
+    const testing = save.stage === 3;
+    if (!testing && save.greeted && !save.main && op?.gate === "main" && !interlock(save, op))
+      return "Main closed. The timer can stay on. Resume the repair.";
     if (save.bleeds.length)
       return (
         "Bleed screw open · Z" +
@@ -107,7 +110,6 @@ export function Controller({
     }
     if (save.done || (taskFor(save) && !save.located))
       return instructions[mode];
-    const testing = save.stage === 3;
     if (
       !testing &&
       repairKind(save) === 29 &&

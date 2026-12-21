@@ -1,4 +1,7 @@
 import {
+  initial,
+  requirements,
+  travel,
   activeJob,
   winterization,
   nextPurge,
@@ -178,9 +181,9 @@ const voltage = (
     "Multimeter",
     hint,
     [
-      [118, 175, "OUTPUT", out],
-      [304, 225, "SPLICE", wire],
-      [490, 175, "SOLENOID", solenoid],
+      [118, 264, "OUTPUT", out],
+      [295, 181, "SPLICE", wire],
+      [522, 148, "SOLENOID", solenoid],
     ],
     fault,
     gate,
@@ -188,7 +191,7 @@ const voltage = (
 const cap = turn(
   "Bonnet bolts",
   300,
-  185,
+  235,
   -150,
   "Turn the bonnet counterclockwise to lift it clear.",
   "main",
@@ -196,15 +199,15 @@ const cap = turn(
 const seal = turn(
   "Seal bonnet",
   300,
-  185,
+  235,
   150,
   "Seat the bonnet evenly. Tighten clockwise.",
   "main",
 );
 const drain = turn(
   "Bleed port",
-  433,
-  129,
+  381,
+  139,
   -90,
   "Open the bleed a quarter turn to relieve trapped pressure.",
   "main",
@@ -217,16 +220,16 @@ const splice = fit(
 );
 const solenoidOut = turn(
   "Solenoid",
-  396,
-  163,
+  358,
+  167,
   -210,
   "The solenoid has failed. Unscrew the isolated solenoid.",
   "main",
 );
-const solenoidIn = fit(
+const solenoidIn = drag(
   "New solenoid",
-  395,
-  153,
+  [520, 290],
+  [358, 167],
   "Seat the matching solenoid on the valve.",
   "main",
 );
@@ -248,10 +251,10 @@ const grade = simple(
   "Finish grade",
   "Drag the body vertically. The cap must retract level with the turf.",
 );
-const regulator = fit(
-  "Regulator",
-  300,
-  202,
+const regulator = drag(
+  "Pressure regulator",
+  [128, 279],
+  [300, 215],
   "Fit the regulator between the supply connections.",
   "main",
 );
@@ -316,6 +319,31 @@ const pipe = (root = false): Op[] => {
     ),
   ];
 };
+const replaceHead: Op[] = [
+  turn(
+    "Unscrew by hand",
+    300,
+    182,
+    -240,
+    "Drag the dot counterclockwise around the sprinkler to unscrew it by hand.",
+  ),
+  drag(
+    "Existing sprinkler",
+    [300, 202],
+    [300, 68],
+    "Pull the whole sprinkler upward over about four seconds. A fast pull drops dirt into the riser.",
+  ),
+  stemIn,
+  grade,
+];
+const installRegulator: Op[] = [
+  simple("dig", "Expose the main line", "Drag across the soil to uncover the supply pipe.", "free"),
+  simple("cuts", "Cut the main line", "Close the main shutoff first. Cut down through both marks to make room for the regulator.", "main"),
+  drag("Valve box", [300, 326], [300, 200], "Lower the green valve box around the open pipe ends.", "main"),
+  regulator,
+  setting,
+];
+
 export const repairs: Op[][] = [
   pipe(),
   [
@@ -326,17 +354,7 @@ export const repairs: Op[][] = [
       "live",
     ),
   ],
-  [
-    stemOut,
-    drag(
-      "Broken sprinkler",
-      [300, 202],
-      [300, 68],
-      "Pull the whole sprinkler upward over about four seconds. A fast pull drops dirt into the riser.",
-    ),
-    stemIn,
-    grade,
-  ],
+  replaceHead,
   [
     simple(
       "test",
@@ -370,7 +388,7 @@ export const repairs: Op[][] = [
     simple(
       "clear",
       "Valve seat",
-      "Drag the grit from the diaphragm out to the rim. Avoid the center post and the four screw holes.",
+      "Slide the grit right, past the green rim. Avoid the center and the four screw holes.",
       "main",
     ),
     simple(
@@ -394,7 +412,7 @@ export const repairs: Op[][] = [
       simple(
         "stem",
         "Sprinkler " + (i + 1) + " of " + nozzleHeads.length,
-        "Drag the stem straight up. Slide the replacement nozzle onto it before it retracts. If it seats, tap the cap rapidly to free it.",
+        "Pull up on the stem, then slide the replacement nozzle onto it before it retracts. If it seats, tap the cap rapidly to free it.",
       ),
     ),
     program(
@@ -408,15 +426,15 @@ export const repairs: Op[][] = [
       "Pressure gauge",
       "Compare pressure on both sides of the screen. Finish at the low reading.",
       [
-        [100, 112, "INLET", "52 PSI"],
-        [500, 112, "OUTLET", "19 PSI"],
+        [155, 64, "INLET", "52 PSI"],
+        [451, 64, "OUTLET", "19 PSI"],
       ],
       1,
     ),
     drag(
       "Screen cartridge",
-      [300, 183],
-      [300, 322],
+      [306, 267],
+      [306, 350],
       "After isolation, pull the cartridge down out of the housing.",
       "main",
     ),
@@ -428,8 +446,8 @@ export const repairs: Op[][] = [
     ),
     drag(
       "Refit screen",
-      [300, 277],
-      [300, 169],
+      [306, 314],
+      [306, 225],
       "Slide the cleaned cartridge back into the housing.",
       "main",
     ),
@@ -441,43 +459,20 @@ export const repairs: Op[][] = [
       [[162, 187, "HEAD", "71 PSI"]],
       0,
     ),
-    drag(
-      "Pressure regulator",
-      [128, 279],
-      [300, 215],
-      "Fit the pressure regulator on the zone supply.",
-      "main",
-    ),
-    setting,
+    ...installRegulator,
   ],
-  [
-    pressure(82, 80, 105, 2, "Catch the surge as the outlet shuts."),
-    regulator,
-    setting,
-    tune(
-      "close",
-      "Closure damper",
-      "Ease the valve closed. Keep surge under 45 PSI and stop within 6 seconds.",
-      "sec",
-      1,
-      10,
-      1,
-      5,
-      1,
-      "main",
-    ),
-  ],
+  installRegulator,
   [
     tune(
-      "diffuser",
-      "Diffuser screw",
-      "Break up the stream. Wet the inner ring while reaching the far flag.",
-      "turns",
+      "radius",
+      "Rotor radius screw",
+      "Back the screw out counterclockwise to increase the throw. Reach the far edge while keeping the grass under the stream wet.",
+      "ft",
       0,
-      12,
+      8,
+      8,
+      3,
       0,
-      5,
-      1,
       "live",
     ),
   ],
@@ -493,49 +488,28 @@ export const repairs: Op[][] = [
       "Select Start Times. Use ◀ ▶ for starts 1–3 and + / − to set each time. Leave at least 20 dry minutes between runs. Finish within one hour.",
     ),
   ],
-  [
-    probe(
-      "Drain test",
-      "Meter stopped. Find the low head that still drains.",
-      [
-        [110, 132, "HIGH", "DRY"],
-        [300, 185, "MID", "DRY"],
-        [490, 244, "LOW", "DRAINS"],
-      ],
-      2,
-      "off",
-    ),
-    stemOut,
-    fit("Check valve", 300, 248, "Seat the check at the inlet below the body."),
-    drag(
-      "Original body",
-      [109, 192],
-      [300, 180],
-      "Reinstall the sound sprinkler above the check.",
-    ),
-    grade,
-  ],
+  replaceHead,
   [
     drain,
     cap,
     drag(
       "Torn diaphragm",
-      [300, 185],
+      [300, 235],
       [493, 79],
       "Lift the torn rubber onto the parts tray.",
       "main",
     ),
-    fit(
+    drag(
       "Diaphragm",
-      300,
-      185,
+      [111, 292],
+      [300, 235],
       "Align the bleed passage with the seat.",
       "main",
     ),
-    fit(
+    drag(
       "Return spring",
-      300,
-      185,
+      [111, 292],
+      [300, 235],
       "Center the spring over the diaphragm.",
       "main",
     ),
@@ -645,16 +619,16 @@ export const repairs: Op[][] = [
   [
     turn(
       "T-key",
-      308,
-      82,
+      300,
+      58,
       -90,
       "Check full travel. Turn the key counterclockwise to full open.",
       "supply",
     ),
     wipe(
       "Drain inspection",
-      300,
-      190,
+      334,
+      239,
       "Clear the sleeve. Watch for continuous discharge at full opening.",
       "supply",
     ),
@@ -666,15 +640,15 @@ export const repairs: Op[][] = [
     ),
     drag(
       "Failed stop",
-      [300, 204],
-      [300, 78],
+      [300, 163],
+      [138, 118],
       "Lift out the failed valve with the supply isolated.",
       "main",
     ),
     drag(
       "Stop and waste",
-      [300, 78],
-      [300, 204],
+      [138, 118],
+      [300, 163],
       "Align the replacement with the sleeve.",
       "main",
     ),
@@ -779,8 +753,8 @@ export const repairs: Op[][] = [
     splice,
     turn(
       "Fault reset",
-      118,
-      175,
+      362,
+      189,
       90,
       "Turn the isolated controller reset dial clockwise.",
     ),
@@ -788,25 +762,25 @@ export const repairs: Op[][] = [
   [
     probe(
       "Multimeter",
-      "Read the simulated outlet, adapter and board. Find where power disappears.",
+      "Compare the outlet, the disconnected adapter leads and the board. Find where power disappears.",
       [
-        [118, 175, "OUTLET", "120 VAC"],
-        [304, 225, "ADAPTER", "0 VAC"],
-        [490, 175, "BOARD", "0 VAC"],
+        [76, 119, "OUTLET", "120 VAC"],
+        [102, 210, "ADAPTER", "0 VAC"],
+        [475, 214, "BOARD", "0 VAC"],
       ],
       1,
       "off",
     ),
     drag(
       "Adapter plug",
-      [304, 225],
-      [300, 80],
+      [102, 210],
+      [275, 220],
       "Unplug the failed low-voltage adapter.",
     ),
-    fit(
+    drag(
       "24 VAC adapter",
-      304,
-      225,
+      [290, 295],
+      [102, 210],
       "Seat the specified replacement at the power jack.",
     ),
     program("start", 15, "Start time • Restore the backed-up 8:15 AM start."),
@@ -939,9 +913,9 @@ export const repairs: Op[][] = [
       "Leak trace",
       "Locate the source of fresh water.",
       [
-        [180, 161, "BLEED", "DRY"],
-        [300, 185, "BONNET", "DRY"],
-        [396, 163, "SOLENOID", "SPLIT"],
+        [299, 205, "BLEED", "DRY"],
+        [394, 258, "BONNET", "DRY"],
+        [407, 141, "SOLENOID", "SPLIT"],
       ],
       2,
       "supply",
@@ -953,6 +927,37 @@ export const repairs: Op[][] = [
 ];
 
 export type Work = Save["work"];
+// Match the permanent field book numbers. Retired calls and commercial
+// routes don't have a standalone bench, so never remap those links.
+export function practiceRepair(code: string, difficulty: Difficulty = "PVC"): Save | null {
+  const match = /^(\d{2})(-rotor)?$/.exec(code);
+  if (!match) return null;
+  const id = Number(match[1]) - 1;
+  if (id !== winterization && !repairs[id]?.length) return null;
+  if (match[2] && id !== 1 && id !== 2) return null;
+  const winter = id === winterization;
+  const gate = repairs[id]?.[0].gate;
+  const arrival = travel({
+    ...initial,
+    mode: "incoming",
+    day: winter ? 70 : 1,
+    difficulty,
+    route: [id],
+    appointments: [90],
+    coverageRound: id === 1 ? (match[2] ? 3 : 4) : Number(!!match[2]),
+    inventory: requirements(id),
+  });
+  return {
+    ...arrival,
+    issue: winter ? levels[difficulty].extra : 0,
+    greeted: true,
+    located: true,
+    main: !winter && gate !== "main",
+    zone: gate === "live" ? testZone(arrival) : 0,
+    enabled: !winter,
+  };
+}
+
 export type Values = Work["values"];
 export type Stroke = Point[];
 export const clamp = (n: number, a: number, b: number) =>
@@ -988,7 +993,7 @@ export function repairSpot(s: Save) {
     )
       return 3;
   }
-  const spot = activeJob(s).spot;
+  const spot = k === 10 && s.work.step > 0 ? 3 : activeJob(s).spot;
   if (spot === 3)
     return zoneBox(site(current(s), s.coverageRound), testZone(s)).spot;
   return spot === 1 || spot === 2 ? 9 : spot;
@@ -1094,6 +1099,12 @@ export function interlock(s: Save, op: Op) {
     );
   if (unsealing(s)) return "";
   const kind = repairKind(s);
+  // Isolating the supply stops flow even with a timer or bleed still on.
+  if ([9, 10, 11].includes(kind) && op.gate === "main") {
+    if (!s.main) return "";
+    if (op.type === "cuts" && !s.work.values.cutL && !s.work.values.cutR) return "";
+    return "Close the main shutoff.";
+  }
   if (
     s.bleeds.length &&
     op.gate !== "live" &&
@@ -1146,14 +1157,26 @@ export const bolts: Point[] = [
   [260, 268],
 ];
 export const holes: Point[] = [
-  [245, 198],
-  [384, 198],
-  [365, 265],
+  [243, 199],
+  [381, 199],
+  [366, 265],
   [258, 265],
   [300, 159],
 ];
-export const seat: Point = [313, 233],
-  grit: Point = [356, 223];
+export const seat: Point = [312, 234],
+  grit: Point = [353, 233];
+export const rim = 90;
+export const gritPosition = (grab: Point, pointer: Point): Point => [
+  grit[0] + pointer[0] - grab[0],
+  grit[1] + pointer[1] - grab[1],
+];
+// Horizontal movement is ignored. Keep the highest lift even if the finger
+// slips back down while releasing the stem.
+export function liftedStem(path: Stroke) {
+  const start = path[0];
+  if (!start || dist(start, [300, 238]) > 90) return 238;
+  return path.reduce((y, point) => Math.min(y, Math.max(84, 238 + point[1] - start[1])), 238);
+}
 export function rotation(path: Stroke, at: Point) {
   let angle = 0;
   for (let i = 1; i < path.length; i++) {
@@ -1224,7 +1247,8 @@ export function commit(s: Save, v: Values, complete: boolean): Save {
   const step = s.work.step + Number(complete);
   const finished = step === repairs[repairKind(s)].length;
   const stage = finished ? 3 : step ? 2 : 0;
-  const blast = complete && unsealing(s) && s.main;
+  const blast = s.main && ((complete && unsealing(s)) ||
+    (op.type === "cuts" && [10, 11].includes(repairKind(s)) && !!(v.cutL || v.cutR)));
   const next = {
     ...s,
     stage,
@@ -1269,28 +1293,38 @@ export function signalLevel(ms: number) {
   const phase = ms % 1800;
   return Math.min(phase, 1800 - phase) / 9;
 }
-export const signalBand = { low: 60, high: 94 };
+export const signalBand = { low: 60, high: 94, rise: 900 };
+const pressureBand = { low: 72, high: 80, rise: 2400 };
+export const meterBand = (s: Save) => repairKind(s) === 10 ? pressureBand : signalBand;
+export const meterLevel = (ms: number, rise: number) => signalLevel(ms * 900 / rise);
+export const tuneCenter = (key: string): Point => [300, key === "radius" ? 325 : 260];
+export const replacingHead = (s: Save) => [2, 14].includes(repairKind(s));
 // The pipe sockets are the alignment point, even when grabbing the gauge.
 export function regulatorAnchor(
   op: Extract<Op, { type: "drag" }>, start: Point, end: Point,
 ): Point | null {
   const dx = start[0] - op.from[0], dy = start[1] - op.from[1];
+  if (op.item === "Valve box") {
+    if (Math.abs(dx) > 108 || Math.abs(dy) > 64 || Math.abs(end[0] - start[0]) > 175) return null;
+    // The box follows the trench and stays centered even when grabbed by a corner.
+    return [op.to[0], Math.max(op.to[1], Math.min(op.from[1], end[1] - dy))];
+  }
   if (Math.abs(dx) > 117 || dy < -203 || dy > 83 ||
       (Math.abs(dx) > 56 && (dy < -52 || dy > 43))) return null;
   return [end[0] - dx, end[1] - dy];
 }
-export function stableSignal(level: number) {
-  return level >= signalBand.low && level <= signalBand.high;
+export function stableSignal(level: number, band = signalBand) {
+  return level >= band.low && level <= band.high;
 }
 export function sprayPressure(s: Save, level: number) {
   if (!s.main || !stationOpen(s, testZone(s))) return 0;
   // The dial settles at operating pressure while the probe is stable.
-  if (stableSignal(level)) return 71;
+  if (stableSignal(level, meterBand(s))) return 71;
   return Math.round(71 + 5 * Math.sin(level * 0.36));
 }
 export function meterReading(s: Save, path: Stroke, displayed: number) {
   const op = operation(s);
-  if (op.type !== "probe" || !path.length || !stableSignal(displayed))
+  if (op.type !== "probe" || !path.length || !stableSignal(displayed, meterBand(s)))
     return null;
   // A single gauge is already connected. With multiple test points, keep
   // contact with the point pressed even if the pointer drifts on release.
@@ -1382,7 +1416,7 @@ export function snapPipe(s: Save): Save {
   return { ...s, stage: 2, work: { step: s.work.step - 2, values } };
 }
 export const isRotor = (s: Save) =>
-  [1, 2].includes(repairKind(s)) && rotorProperty(current(s), s.coverageRound);
+  [1, 2, 14].includes(repairKind(s)) && rotorProperty(current(s), s.coverageRound);
 // Read and score the same whole degree. A full circle is a 360° setting,
 // never an instant win at zero even though the two bearings coincide.
 export function sweepAngle(ms: number, difficulty: Difficulty) {
@@ -1397,10 +1431,19 @@ export function rotorWindow(degrees: number, difficulty: Difficulty) {
     high: Math.min(360, degrees + tolerance),
   };
 }
-export const stripDepth = (ms: number) => Math.min(100, ms / 12);
+// The two wires have different insulation. The same band drives art and scoring.
+export function stripBand(s: Save) {
+  const middle = s.work.step === 0 ? 68 : 53;
+  const tolerance = { PVC: 6, Galvanized: 5, Brass: 4 }[s.difficulty];
+  return { low: middle - tolerance, high: middle + tolerance };
+}
+export const stripDepth = (ms: number) => clamp(ms / 10, 0, 100);
 export const mesh = Array.from(
   { length: 60 },
-  (_, i): Point => [138 + (i % 10) * 36, 113 + Math.floor(i / 10) * 34],
+  (_, i): Point => [
+    146 + (i % 10) * 34 + ((i * 7) % 11),
+    127 + Math.floor(i / 10) * 27 + (i % 5),
+  ],
 );
 export const passes = (i: number) => 2 + Number(i % 3 === 0);
 export const cleanliness = (v: Values) =>
@@ -1427,6 +1470,20 @@ export function headTravel(start: Point, end: Point, inserting: boolean) {
   if (Math.abs(dx) > 210) return 0;
   return clamp(-dy / 110, 0, 1);
 }
+// Only the displayed frame can end a timed gesture. A new lift or a tap
+// starts at the input timestamp, independently of the previous animation.
+export function releaseRepair(
+  s: Save, path: Stroke, start: number, frame: number, released: number,
+) {
+  const op = operation(s);
+  const timed = op.type === "strip" || (op.type === "drag" && replacingHead(s));
+  const falling = op.type === "stem" && s.work.values.raised;
+  return trace(
+    s, path,
+    Math.max(0, (timed ? frame : released) - start),
+    falling ? Math.max(s.work.values.raised, frame) : released,
+  );
+}
 export function trace(s: Save, path: Stroke, elapsed = 1100, now = 10000) {
   const op = operation(s),
     kind = repairKind(s);
@@ -1443,8 +1500,9 @@ export function trace(s: Save, path: Stroke, elapsed = 1100, now = 10000) {
       return fail("Use the controller.");
     case "strip": {
       const depth = stripDepth(elapsed);
-      if (depth < 57) return fail("Insulation still attached. Hold longer.");
-      if (depth > 76) {
+      const band = stripBand(s);
+      if (depth < band.low) return fail("Insulation still attached. Hold longer.");
+      if (depth > band.high) {
         v.nicks = (v.nicks || 0) + 1;
         return fail("Wire cut! Move down to fresh insulation.");
       }
@@ -1489,12 +1547,7 @@ export function trace(s: Save, path: Stroke, elapsed = 1100, now = 10000) {
         v.taps = 0;
         return result(true);
       }
-      if (
-        dist(start, [300, 238]) > 66 ||
-        Math.abs(end[0] - 300) > 55 ||
-        end[1] > 117
-      )
-        return fail("Lift the stem straight up.");
+      if (liftedStem(path) > 193) return fail("Pull up on the center of the sprinkler.");
       v.raised = now;
       return fail("Fit the nozzle before the stem drops!");
     }
@@ -1513,7 +1566,7 @@ export function trace(s: Save, path: Stroke, elapsed = 1100, now = 10000) {
         r = dist(start, center);
       if (r > 83) return fail("Drag the arc bead or the center screw.");
       const angle = rotation(path, center);
-      if (r > 32) v.arc = clamp((v.arc ?? j.badArc) + angle, 30, 360);
+      if (r > 20) v.arc = clamp((v.arc ?? j.badArc) + angle, 30, 360);
       else v.radius = clamp((v.radius ?? j.feet * 0.74) - angle / 36, 4, 17);
       return fail("");
     }
@@ -1560,7 +1613,7 @@ export function trace(s: Save, path: Stroke, elapsed = 1100, now = 10000) {
       );
     }
     case "bolts": {
-      const index = bolts.findIndex((b) => dist(end, b) < 29);
+      const index = bolts.findIndex(([x, y]) => dist(end, [x, y - (s.work.step === 2 ? 24 : 0)]) < 30);
       if (index < 0) return fail("Aim for a cover screw.");
       const mask = v[progress] || 0;
       if (mask & (1 << index)) return fail("That screw is done.");
@@ -1579,15 +1632,14 @@ export function trace(s: Save, path: Stroke, elapsed = 1100, now = 10000) {
       return result(v[progress] === 15, "Pair the screws diagonally.");
     }
     case "clear": {
-      if (dist(start, grit) > 29)
-        return fail("The grit is still lodged on the diaphragm.");
-      if (
-        path.some(
-          (pt) => dist(pt, seat) < 34 || holes.some((h) => dist(pt, h) < 22),
-        )
-      )
-        return fail("The grit caught on the valve. Try another path.");
-      return result(dist(end, seat) > 158, "Move the grit clear of the seal.");
+      if (dist(start, grit) > 36) return fail("Start on the brown grit.");
+      for (const point of path) {
+        const pos = gritPosition(start, point);
+        if (dist(pos, seat) < 18 || holes.some((hole) => dist(pos, hole) < 12))
+          return fail("The grit caught. Slide it to the right between the holes.");
+        if (dist(pos, seat) >= rim) return result(true);
+      }
+      return fail("Slide the grit past the green rim.");
     }
     case "locate": {
       const d = dist(end, locator(s));
@@ -1627,7 +1679,12 @@ export function trace(s: Save, path: Stroke, elapsed = 1100, now = 10000) {
       );
     }
     case "drag": {
-      if (kind === 10) {
+      if (op.item === "Valve box") {
+        const box = regulatorAnchor(op, start, end);
+        if (!box) return fail("Grab the green frame below the pipe.");
+        return result(box[1] <= op.to[1] + 32, "Slide the box up around the pipe.");
+      }
+      if (op.item === "Pressure regulator") {
         const anchor = regulatorAnchor(op, start, end);
         if (!anchor) return fail("Grab the brass regulator.");
         return result(dist(anchor, op.to) < 36, "Line up both ends with the pipe sockets.");
@@ -1642,7 +1699,7 @@ export function trace(s: Save, path: Stroke, elapsed = 1100, now = 10000) {
           up ? "Lift the stem farther." : "Press the stem down to the cap.",
         );
       }
-      if (kind === 2) {
+      if (replacingHead(s)) {
         const inserting = s.work.step === 2;
         const travel = headTravel(start, end, inserting);
         if (travel < 0)
@@ -1668,7 +1725,7 @@ export function trace(s: Save, path: Stroke, elapsed = 1100, now = 10000) {
       return result(true);
     }
     case "turn": {
-      if (dist(start, op.at) > (kind === 2 ? 215 : kind === 29 ? 70 : 88))
+      if (dist(start, op.at) > (replacingHead(s) ? 215 : kind === 29 ? 70 : 88))
         return fail("Grab the rim of the fitting.");
       const delta = rotation(path, op.at);
       v[progress] = clamp((v[progress] || 0) + delta / op.amount, 0, 1);
@@ -1697,8 +1754,8 @@ export function trace(s: Save, path: Stroke, elapsed = 1100, now = 10000) {
       );
     }
     case "tune": {
-      const angle = rotation(path, [300, 260]);
-      if (dist(start, [300, 260]) > 98)
+      const angle = rotation(path, tuneCenter(op.key));
+      if (dist(start, tuneCenter(op.key)) > 98)
         return fail("Rotate the adjustment knob.");
       const raw = clamp(
         (v[op.key + "Raw"] ?? op.start) + (angle * (op.max - op.min)) / 300,

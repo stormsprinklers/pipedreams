@@ -23,6 +23,8 @@ import {
   bill,
   certificate,
   reputationStars,
+  ratingLabel,
+  reviewsToCommercial,
   tasksFor,
   repairCount,
   workOrder,
@@ -376,7 +378,7 @@ function Reputation({ save }: { save: Save }) {
     save.completedJobs < 10
       ? save.completedJobs + " of 10 jobs before your rating appears"
       : rating
-        ? rating.toFixed(1) +
+        ? ratingLabel(points) +
           " out of 5 stars from " +
           save.reviews.length +
           " reviews"
@@ -385,7 +387,7 @@ function Reputation({ save }: { save: Save }) {
     "M12 2 15 8.5 22 9.5 17 14.5 18.2 22 12 18.5 5.8 22 7 14.5 2 9.5 9 8.5Z";
   return (
     <span className="garageRating" role="img" aria-label={label} title={label}>
-      <b>{rating ? rating.toFixed(1) : "—"}</b>
+      <b>{rating ? ratingLabel(points) : "—"}</b>
       {[0, 1, 2, 3, 4].map((i) => (
         <svg key={i} viewBox="0 0 24 24" aria-hidden="true">
           <path d={star} fill="#e7d1a4" />
@@ -459,6 +461,7 @@ function BusinessCard({
   const profit = net(s),
     lifetime = Math.round((s.profit + profit) * 100) / 100;
   const rated = s.completedJobs >= 10;
+  const needed = reviewsToCommercial(s);
   const car = vehicles[s.vehicle];
   const counts = [5, 3, 1].map((n) => ({
     n,
@@ -544,6 +547,12 @@ function BusinessCard({
               </strong>
             </div>
           ))}
+          {rated && needed > 0 && (
+            <p>
+              {needed} more 5★ {needed === 1 ? "review" : "reviews"} to reach 4.0
+              if no lower reviews come in. Leave time for restocking between jobs.
+            </p>
+          )}
         </div>
       ) : (
         <>

@@ -96,7 +96,7 @@ function snapshot(k, step, op, variant = 0) {
   const save = {
     ...initial,
     mode: "work",
-    coverageRound: variant === 1 ? 1 : 0,
+    coverageRound: k === 1 ? (variant === 1 ? 3 : 4) : Number(variant === 1),
     enabled: false,
     main: op.gate !== "main",
     route: [k],
@@ -131,6 +131,7 @@ function snapshot(k, step, op, variant = 0) {
   }
   if (variant === 6 && op.type === "tune") v[op.key] = op.goal;
   if (variant === 3) v.dirty = 1;
+  if (k === 14 && variant !== 8) v.drainSeen = 1;
   save.zone = op.gate === "live" ? testZone(save) : 0;
   const program = op.type === "program";
   const html = renderToStaticMarkup(
@@ -173,7 +174,8 @@ const cards = gallery
       const n = ops.length - 1;
       frames.push([n, 4], [n, 5], [n, 7]);
     }
-    if (k >= 11 && ops.at(-1).type === "tune") frames.push([ops.length - 1, 6]);
+    if (k >= 10 && ops.at(-1).type === "tune") frames.push([ops.length - 1, 6]);
+    if (k === 14) frames.unshift([0, 8]);
     if (k === 1) frames.push([0, 1]);
     if (k === 2) frames.push([0, 1], [1, 1], [2, 1], [3, 1], [2, 3]);
     if (k === 3) frames.push([2, 2]);
@@ -210,7 +212,11 @@ const cards = gallery
       id +
       "</a><h2>" +
       jobs[k].title +
-      '</h2></div><div class="still">' +
+      '</h2></div><div class="playLinks">' +
+      '<a href="/?practice=' + id + '" target="_blank" rel="noopener">▶ Play' +
+      ([1, 2].includes(k) ? ' spray' : '') + '</a>' +
+      ([1, 2].includes(k) ? '<a href="/?practice=' + id + '-rotor" target="_blank" rel="noopener">▶ Play rotor</a>' : '') +
+      '</div><div class="still">' +
       shots +
       '</div><div class="pager"><button data-dir="-1" aria-label="Previous step" disabled>◀</button><span>Step 1 of ' +
       frames.length +

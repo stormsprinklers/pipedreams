@@ -214,6 +214,21 @@ canvas.staffSprite {
   display: block;
   margin: 5px 0;
 }
+.crewPages {
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  gap: 8px;
+  margin: 8px auto;
+}
+.crewPages button {
+  min-width: 42px;
+  font-size: 24px;
+}
+.companyPane .crewPages select {
+  width: auto;
+  text-align: center;
+}
 .propertyPhoto {
   width: 32%;
   aspect-ratio: 1;
@@ -445,6 +460,21 @@ canvas.staffSprite {
   min-width: 0;
   padding: 0.32em;
   margin: 0;
+}
+.tourControls .wingSelect {
+  flex: 0 1 9em;
+}
+@container (max-width: 550px) {
+  .tourControls:has(.wingSelect) {
+    flex-wrap: wrap;
+    align-content: center;
+    row-gap: 3px;
+    padding: 2px 5px;
+  }
+  .tourControls .wingSelect {
+    flex: 1 0 96%;
+    text-align: center;
+  }
 }
 .bayDock {
   bottom: 0;

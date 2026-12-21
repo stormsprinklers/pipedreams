@@ -90,10 +90,12 @@ export function BlowoutArt({
 }
 export function Winterize({
   s,
+  pauseMs = 0,
   update,
   open,
 }: {
   s: Save;
+  pauseMs?: number;
   update: (s: Save) => void;
   open: (p: "" | "Controller" | "Main shutoff") => void;
 }) {
@@ -114,17 +116,22 @@ export function Winterize({
   }
   useEffect(() => {
     if (!holding) return;
-    const timer = setInterval(() => {
+    let frame: number;
+    const tick = (now: number) => {
       if (start.current === null) return;
-      const ms = performance.now() - start.current;
+      const ms = Math.max(0, now - pauseMs - start.current);
       if (ms > limit || !ready) {
         stop();
         tell("Air cut off. Try a shorter burst.");
         cue("error");
-      } else setElapsed(ms);
-    }, 25);
-    return () => clearInterval(timer);
-  }, [holding, limit, ready]);
+      } else {
+        setElapsed(ms);
+        frame = requestAnimationFrame(tick);
+      }
+    };
+    frame = requestAnimationFrame(tick);
+    return () => cancelAnimationFrame(frame);
+  }, [holding, limit, ready, pauseMs]);
   function act(action: "connect" | "disconnect" | "purge", ms = 0) {
     const next = blowout(s, action, ms);
     if (next === s) {
@@ -227,13 +234,13 @@ export function Winterize({
                 if (start.current !== null) return;
                 e.currentTarget.setPointerCapture(e.pointerId);
                 tell("");
-                start.current = performance.now();
+                start.current = e.timeStamp - pauseMs;
                 hold(true);
                 cue("ratchet");
               }}
               onPointerUp={() => {
                 if (start.current !== null)
-                  act("purge", performance.now() - start.current);
+                  act("purge", elapsed);
                 stop();
               }}
               onPointerCancel={stop}

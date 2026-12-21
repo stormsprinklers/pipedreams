@@ -18,6 +18,7 @@ const lengths = {
   scrub: 0.28,
   ratchet: 0.17,
   knock: 0.34,
+  hammer: 0.6,
   click: 0.07,
   success: 0.25,
   error: 0.2,
@@ -150,6 +151,16 @@ function render(ctx: AudioContext, id: Cue) {
       case "scrub":
         v = (low + 0.14 * high) * (0.36 + 0.32 * sin(6 * t));
         break;
+      case "hammer": {
+        // Four progressively quieter pressure waves reflecting down the pipe.
+        const hit = Math.min(3, Math.floor(t / 0.115));
+        const r = t - hit * 0.115;
+        v = Math.pow(0.79, hit) * (1 - Math.exp(-1600 * r)) * (
+          0.84 * sin(82 * r + 0.38 * (1 - Math.exp(-115 * r))) * Math.exp(-35 * r) +
+          (0.26 * sin(237 * r) + 0.14 * sin(459 * r)) * Math.exp(-44 * r) +
+          1.2 * low * Math.exp(-115 * r));
+        break;
+      }
       case "knock": {
         const a = t % 0.175;
         v =
